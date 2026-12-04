@@ -12,11 +12,11 @@
   "version": "0.9.2"
  },
  "itch": {
-  "views": 1061,
+  "views": 1062,
   "downloads": 313,
   "rating": null,
   "ratings": 0,
-  "comments": 2,
+  "comments": 0,
   "devlogs": 7
  },
  "telegram": {
@@ -324,7 +324,14 @@
    "views": 1061,
    "stars": 5,
    "tg": 13
+  },
+  {
+   "t": 1796378384,
+   "dl": 405,
+   "views": 1062,
+   "stars": 5,
+   "tg": 13
   }
  ],
- "updated": "2026-12-03T19:35:31Z"
+ "updated": "2026-12-04T09:59:44Z"
 }
