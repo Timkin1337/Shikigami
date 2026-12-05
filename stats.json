@@ -1,8 +1,8 @@
 {
  "github": {
-  "downloads": 94,
+  "downloads": 95,
   "per_release": {
-   "0.9.2": 26,
+   "0.9.2": 27,
    "0.9.1": 33,
    "0.9.0": 35
   },
@@ -12,8 +12,8 @@
   "version": "0.9.2"
  },
  "itch": {
-  "views": 1064,
-  "downloads": 313,
+  "views": 1066,
+  "downloads": 314,
   "rating": null,
   "ratings": 0,
   "comments": 0,
@@ -22,7 +22,7 @@
  "telegram": {
   "subscribers": 14
  },
- "total_downloads": 407,
+ "total_downloads": 409,
  "history": [
   {
    "t": 1794846571,
@@ -359,7 +359,14 @@
    "views": 1064,
    "stars": 5,
    "tg": 14
+  },
+  {
+   "t": 1796459423,
+   "dl": 409,
+   "views": 1066,
+   "stars": 5,
+   "tg": 14
   }
  ],
- "updated": "2026-12-04T22:35:27Z"
+ "updated": "2026-12-05T08:30:23Z"
 }
