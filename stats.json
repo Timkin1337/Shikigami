@@ -16,7 +16,7 @@
   "downloads": 323,
   "rating": null,
   "ratings": 0,
-  "comments": 0,
+  "comments": 2,
   "devlogs": 7
  },
  "telegram": {
@@ -478,7 +478,14 @@
    "views": 1103,
    "stars": 5,
    "tg": 17
+  },
+  {
+   "t": 1796834128,
+   "dl": 425,
+   "views": 1103,
+   "stars": 5,
+   "tg": 17
   }
  ],
- "updated": "2026-12-09T14:20:08Z"
+ "updated": "2026-12-09T16:35:28Z"
 }
