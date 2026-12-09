@@ -53,6 +53,8 @@ def itch_comments(html):
 def collect():
     gh = json.loads(get(f"https://api.github.com/repos/{REPO}"))
     rels = json.loads(get(f"https://api.github.com/repos/{REPO}/releases?per_page=100"))
+    # voice-models-v1 — зеркало голосов Silero, а не сборка: не искажает счётчик и «последнюю версию»
+    rels = [r for r in rels if r["tag_name"].lstrip("v")[:1].isdigit()]
     per_rel = {r["tag_name"].lstrip("v"): sum(a["download_count"] for a in r["assets"]) for r in rels}
     games = json.loads(get(f"https://itch.io/api/1/{env('ITCH_API_KEY')}/my-games")).get("games", [])
     game = next(g for g in games if g["id"] == 5238658)
