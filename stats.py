@@ -16,8 +16,11 @@ TG = "https://t.me/shikigami_ai"
 HISTORY_MAX = 1000                                   # ~4 months of 3-hour points
 
 
-def get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "shikigami-site-stats"})
+def get(url, token=None):
+    headers = {"User-Agent": "shikigami-site-stats"}
+    if token:                                        # GitHub API без токена с общего IP быстро упирается в 403
+        headers["Authorization"] = "Bearer " + token
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.read().decode("utf-8", "replace")
 
@@ -51,8 +54,9 @@ def itch_comments(html):
 
 
 def collect():
-    gh = json.loads(get(f"https://api.github.com/repos/{REPO}"))
-    rels = json.loads(get(f"https://api.github.com/repos/{REPO}/releases?per_page=100"))
+    tok = env("GITHUB_TOKEN") if "GITHUB_TOKEN" in ENV.read_text(encoding="utf-8") else None
+    gh = json.loads(get(f"https://api.github.com/repos/{REPO}", tok))
+    rels = json.loads(get(f"https://api.github.com/repos/{REPO}/releases?per_page=100", tok))
     # voice-models-v1 — зеркало голосов Silero, а не сборка: не искажает счётчик и «последнюю версию»
     rels = [r for r in rels if r["tag_name"].lstrip("v")[:1].isdigit()]
     per_rel = {r["tag_name"].lstrip("v"): sum(a["download_count"] for a in r["assets"]) for r in rels}
@@ -87,6 +91,11 @@ def main():
     if "--no-push" in sys.argv:
         return
     git = lambda *a: subprocess.run(["git", "-C", str(SITE), *a], check=True, capture_output=True)
+    # ноутбук хозяина может обновлять ту же ветку: подтягиваем его точки, свои правки прячем в autostash
+    try:
+        git("pull", "--rebase", "--autostash", "--quiet")
+    except Exception:
+        pass
     git("add", "stats.json")
     git("commit", "-m", "Статистика сайта")
     git("push", "-q")
