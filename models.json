@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "updated": "2026-12-14T00:26:46Z",
+ "updated": "2026-12-14T08:22:44Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
  "best": {
-  "overall": "minimaxai/minimax-m3.1-flash",
-  "tools": "minimaxai/minimax-m3.1-flash",
-  "fast": "minimaxai/minimax-m3.1-flash"
+  "overall": "poolside/laguna-xs-2.1",
+  "tools": "poolside/laguna-xs-2.1",
+  "fast": "poolside/laguna-xs-2.1"
  },
  "count": {
   "tested": 16,
@@ -15,81 +15,81 @@
  },
  "models": [
   {
-   "id": "minimaxai/minimax-m3.1-flash",
+   "id": "poolside/laguna-xs-2.1",
    "ok": true,
-   "ms": 1550,
+   "ms": 587,
+   "tools": true,
+   "math": true,
+   "score": 100
+  },
+  {
+   "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "ok": true,
+   "ms": 1447,
    "tools": true,
    "math": true,
    "score": 96
   },
   {
-   "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-   "ok": true,
-   "ms": 1785,
-   "tools": true,
-   "math": true,
-   "score": 94
-  },
-  {
    "id": "nvidia/nemotron-3-ultra-550b-a55b",
    "ok": true,
-   "ms": 1766,
+   "ms": 3369,
    "tools": true,
    "math": true,
-   "score": 94
-  },
-  {
-   "id": "stepfun-ai/step-5-preview",
-   "ok": true,
-   "ms": 2271,
-   "tools": true,
-   "math": true,
-   "score": 92
-  },
-  {
-   "id": "thinkingmachines/inkling-2-small",
-   "ok": true,
-   "ms": 7155,
-   "tools": true,
-   "math": true,
-   "score": 69
+   "score": 87
   },
   {
    "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
    "ok": true,
-   "ms": 3609,
+   "ms": 1145,
    "tools": true,
    "math": false,
-   "score": 66
+   "score": 77
   },
   {
-   "id": "poolside/laguna-xs-2.1",
+   "id": "minimaxai/minimax-m3.1-flash",
    "ok": true,
-   "ms": 1648,
-   "tools": false,
+   "ms": 18147,
+   "tools": true,
    "math": true,
-   "score": 60
+   "score": 65
   },
   {
    "id": "mistralai/mistral-large-4-1t-a52b",
    "ok": true,
-   "ms": 13826,
+   "ms": 8324,
    "tools": true,
-   "math": false,
-   "score": 45
+   "math": true,
+   "score": 65
+  },
+  {
+   "id": "thinkingmachines/inkling-2-small",
+   "ok": true,
+   "ms": 13784,
+   "tools": true,
+   "math": true,
+   "score": 65
   },
   {
    "id": "thinkingmachines/inkling-2-mini",
    "ok": true,
-   "ms": 6830,
+   "ms": 1282,
    "tools": false,
    "math": true,
-   "score": 36
+   "score": 62
+  },
+  {
+   "id": "stepfun-ai/step-5-preview",
+   "ok": true,
+   "ms": 2624,
+   "tools": false,
+   "math": true,
+   "score": 55
   },
   {
    "id": "bigcode/starcoder2-15b",
    "ok": false,
-   "ms": 129,
+   "ms": 156,
    "note": "404 page not found\n",
    "tools": false,
    "math": false,
@@ -98,7 +98,7 @@
   {
    "id": "fastino/gliner2-pii",
    "ok": false,
-   "ms": 234,
+   "ms": 224,
    "note": "invalid extraction request; check model, messages, labels and parameters",
    "tools": false,
    "math": false,
@@ -107,7 +107,7 @@
   {
    "id": "google/gemma-3-12b-it",
    "ok": false,
-   "ms": 278,
+   "ms": 260,
    "note": "HTTP 404",
    "tools": false,
    "math": false,
@@ -116,7 +116,7 @@
   {
    "id": "google/gemma-3-4b-it",
    "ok": false,
-   "ms": 272,
+   "ms": 256,
    "note": "HTTP 404",
    "tools": false,
    "math": false,
@@ -125,8 +125,8 @@
   {
    "id": "moonshotai/kimi-k3.1-pro",
    "ok": false,
-   "ms": 45139,
-   "note": "The read operation timed out",
+   "ms": 15398,
+   "note": "HTTP 503",
    "tools": false,
    "math": false,
    "score": 0
@@ -134,7 +134,7 @@
   {
    "id": "nvidia/nemotron-3.5-bolt-e4b",
    "ok": false,
-   "ms": 159,
+   "ms": 175,
    "note": "HTTP 400",
    "tools": false,
    "math": false,
@@ -143,7 +143,7 @@
   {
    "id": "z-ai/glm-5.3-flash",
    "ok": false,
-   "ms": 45115,
+   "ms": 45129,
    "note": "The read operation timed out",
    "tools": false,
    "math": false,
