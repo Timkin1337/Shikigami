@@ -12,8 +12,8 @@
   "version": "0.9.2"
  },
  "itch": {
-  "views": 1196,
-  "downloads": 368,
+  "views": 1202,
+  "downloads": 371,
   "rating": null,
   "ratings": 0,
   "comments": 4,
@@ -22,7 +22,7 @@
  "telegram": {
   "subscribers": 17
  },
- "total_downloads": 474,
+ "total_downloads": 477,
  "history": [
   {
    "t": 1794846571,
@@ -660,7 +660,14 @@
    "views": 1196,
    "stars": 5,
    "tg": 17
+  },
+  {
+   "t": 1797336716,
+   "dl": 477,
+   "views": 1202,
+   "stars": 5,
+   "tg": 17
   }
  ],
- "updated": "2026-12-15T09:07:55Z"
+ "updated": "2026-12-15T12:11:56Z"
 }
