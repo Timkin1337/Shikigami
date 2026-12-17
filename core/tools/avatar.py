@@ -20,12 +20,13 @@ def _models():
 
 
 def current_model():
-    """Какая модель надета на самом деле. В настройках пусто или файл удалён — аватар берёт первую по алфавиту
-    (ui/avatar.js, doLoadModel); здесь то же правило."""
+    """Какая модель надета на самом деле. Приоритет у сохранённого выбора, затем у стартовой лисы."""
     names = sorted(p.name for p in (DATA / "models").glob("*.vrm"))
     cur = config.get("avatar.model")
     if cur in names:
         return cur
+    if "Shikigami.vrm" in names:
+        return "Shikigami.vrm"
     return names[0] if names else ""
 
 

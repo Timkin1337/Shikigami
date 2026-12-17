@@ -752,7 +752,7 @@ async def plugins_list(_):
 async def models_list(_):
     from . import vrm_meta
     out = []
-    for p in sorted(MODELS.glob("*.vrm")):
+    for p in sorted(MODELS.glob("*.vrm"), key=lambda p: (p.name != "Shikigami.vrm", p.name.casefold())):
         try:
             out.append(await asyncio.to_thread(vrm_meta.read, p, MODELS / ".thumbs"))
         except Exception as e:

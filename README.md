@@ -2,7 +2,7 @@
 
 **An AI companion that lives on your Windows desktop — talks, helps, plays, and lets you choose your AI provider.**
 
-**New in 0.9.3** · Give your companion a name and a personality, import a VRM in setup, and try the new quiz and matching game. [Download for Windows](https://github.com/Timkin1337/Shikigami/releases/tag/v0.9.3)
+**New in 0.9.3.1** · Shikigami, the fox from the videos, is now the default avatar. Give your companion a name and a personality, import a VRM in setup, and try the new quiz and matching game. [Download for Windows](https://github.com/Timkin1337/Shikigami/releases/tag/v0.9.3.1)
 
 [Русский — ниже](#русский)
 
@@ -65,14 +65,14 @@ Your settings, keys and history (`config.json`, `.env`, `data/*.db`, …) stay n
 ## Licenses
 
 Code — [GNU AGPL-3.0](LICENSE) since 0.9.2 (0.9.1.1 and earlier were released under MIT). Motions — Bandai Namco Research Motion Dataset (CC BY-NC 4.0); Silero voices — CC BY-NC-SA 4.0:
-the program as a whole is free and **non-commercial**. Models: "Kitsune Maid" (Shikigami project), Seed-san (VirtualCast, Inc.),
+the program as a whole is free and **non-commercial**. Models: "Shikigami" and "Kitsune Maid" (Shikigami project), Seed-san (VirtualCast, Inc.),
 VRM1 Constraint Twist Sample (pixiv Inc.) — VRM Public License 1.0. Full list — [CREDITS.md](CREDITS.md).
 
 ---
 
 ## Русский
 
-**Новое в 0.9.3** · Дайте помощнику имя, задайте характер и добавьте свою VRM при первом запуске. Попробуйте викторину и «Найди пару». [Скачать для Windows](https://github.com/Timkin1337/Shikigami/releases/tag/v0.9.3)
+**Новое в 0.9.3.1** · Лиса Shikigami из роликов теперь выбрана по умолчанию. Дайте помощнику имя, задайте характер и добавьте свою VRM при первом запуске. Попробуйте викторину и «Найди пару». [Скачать для Windows](https://github.com/Timkin1337/Shikigami/releases/tag/v0.9.3.1)
 
 **ИИ-компаньон на рабочем столе Windows: разговаривает, помогает, играет и ничего никуда не отправляет.**
 

@@ -1,7 +1,8 @@
 {
-  "version": "0.9.3",
-  "title": "Что нового в 0.9.3",
+  "version": "0.9.3.1",
+  "title": "Что нового в 0.9.3.1",
   "items": [
+    "Новая лиса Shikigami из роликов теперь в комплекте. На первом запуске она выбрана по умолчанию. Сменить персонажа можно в гардеробе.",
     "В мастере можно добавить свою VRM, получить и проверить ключ NVIDIA или найти модель на своём ПК.",
     "С 20 декабря по 7 января на главной появляется зимняя деревня. Измените огни, нарядите ёлку и настройте снег. В гардеробе можно рассмотреть сезонные вещи.",
     "В мини-играх появились «Найди пару» и викторина с пояснениями. Играйте без подключения или задайте своему ИИ тему и сложность.",
@@ -22,8 +23,9 @@
     "В разделе «ИИ и модели» можно выбрать модель из каталога провайдера. Автоподбор сохраняет ваш ручной выбор."
   ],
   "en": {
-    "title": "What's new in 0.9.3",
+    "title": "What's new in 0.9.3.1",
     "items": [
+      "Shikigami, the fox from the videos, is now included and selected on first launch. Switch characters in the wardrobe.",
       "Add your own VRM, get and test a NVIDIA key or find a local model in the setup wizard.",
       "A winter village comes to Home from December 20 through January 7. Adjust the lights, tree and snowfall. Preview seasonal items in Wardrobe.",
       "Match pairs or try the quiz with explanations. Play offline in Russian or choose a topic and difficulty for your AI.",

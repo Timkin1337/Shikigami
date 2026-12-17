@@ -30,7 +30,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "0.9.3"
+VERSION = "0.9.3.1"
 SOURCE = Path(os.environ.get("SHIKIGAMI_SOURCE", ROOT)).resolve()
 OUT = ROOT.parent / "release"
 APP = OUT / "build"                  # папка программы; установщик — в OUT/<версия>, рядом с portable и заметками
@@ -40,7 +40,7 @@ DEV = json.loads((ROOT / "data" / "dev-paths.json").read_text(encoding="utf-8"))
 TAKE = ["core", "plugins", "ui", "data/animations", "data/voices", "shikigami.py", "LICENSE", "CREDITS.md"]
 SKIP = ["ui/avatar-debug.js", "core/voice/voice_design.py"]          # отладка и инструмент разработчика
 MOD = "games/minecraft-eyes/dist"                                    # мод «Глаза» для Minecraft: jar и инструкция → minecraft/
-MODELS = ["Seed-san.vrm", "Twist-Sample.vrm"]                       # VRM Public License 1.0, распространять можно
+MODELS = ["Shikigami.vrm", "Seed-san.vrm", "Twist-Sample.vrm"]                       # VRM Public License 1.0, распространять можно
 # своя модель проекта (лиса-горничная, VRoid Studio): в релиз — под нейтральным именем, без имени разработчика внутри
 # источник — data/models/<own_model из dev-paths.json>, в публичном репозитории уже Kitsune-Maid.vrm
 OWN_MODEL = (DEV.get("own_model", "Kitsune-Maid.vrm"), "Kitsune-Maid.vrm", "Kitsune Maid")
