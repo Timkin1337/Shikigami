@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Виселица с {name}</title>
+<style>
+  :root { --bg: #0e0b09; --glass: rgba(255,240,225,.06); --line: rgba(255,200,150,.16); --text: #f3e9df;
+    --muted: #b3a294; --accent: #f0a03c; --her: #ff8fb1; --me: #8fd3ff; --font: "Segoe UI Variable","Segoe UI",system-ui; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--font);
+    display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px; }
+  .btn { background: var(--glass); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+    padding: 8px 16px; font: inherit; cursor: pointer; transition: background .15s, border-color .15s; }
+  .btn.primary { background: rgba(240,160,60,.18); border-color: var(--accent); }
+  .btn:hover:not(:disabled) { border-color: var(--accent); }
+  .btn:disabled { opacity: .35; cursor: default; }
+  input { background: var(--glass); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font: inherit; }
+  .score { display: flex; gap: 18px; color: var(--muted); font-size: 14px; }
+  .score b { color: var(--text); }
+  .msg { min-height: 24px; color: var(--accent); text-align: center; max-width: 520px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  #tails { font-size: 30px; letter-spacing: 4px; min-height: 40px; }
+  #tails .lost { opacity: .15; filter: grayscale(1); }
+  #mask { font-size: clamp(26px, 7vw, 40px); font-weight: 700; letter-spacing: 6px; text-transform: uppercase; min-height: 48px; text-align: center; }
+  #hint { color: var(--muted); font-style: italic; }
+  #keys { display: grid; grid-template-columns: repeat(11, 1fr); gap: 5px; width: min(94vw, 520px); }
+  #keys .btn { padding: 8px 0; text-transform: uppercase; }
+  #keys .btn.hit { border-color: var(--me); color: var(--me); }
+  #keys .btn.miss { border-color: var(--her); color: var(--her); }
+</style>
+</head>
+<body>
+<script src="/ui/i18n.js"></script>
+<div class="score">Отгадано: <b id="s-win">0</b> · {name}: <b id="s-lose">0</b> · серия: <b id="s-streak">0</b> (рекорд <b id="s-best">0</b>)</div>
+<div id="tails"></div>
+<div id="mask"></div>
+<div id="hint"></div>
+<div class="msg" id="msg">Нажмите «Новое слово».</div>
+<div id="keys"></div>
+<div class="row">
+  <input id="topic" placeholder="тема для её слова (необязательно)" size="28">
+  <button class="btn primary" id="new">Новое слово</button>
+</div>
+<script>
+const API = "/api/plugins/hangman";
+const $ = (s) => document.querySelector(s);
+const post = (p, body) => fetch(API + p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).then((r) => r.json());
+const ABC = "абвгдежзийклмнопрстуфхцчшщъыьэюя";
+$("#keys").innerHTML = [...ABC].map((c) => `<button class="btn" data-ch="${c}">${c}</button>`).join("");
+
+function draw(s) {
+  $("#mask").textContent = s.over ? s.word : s.mask;
+  $("#hint").textContent = s.hint ? "Подсказка: " + s.hint : "";
+  $("#tails").innerHTML = Array.from({ length: s.max }, (_, i) => `<span class="${i < s.max - s.misses ? "" : "lost"}">🦊</span>`).join("");
+  if (s.text) $("#msg").textContent = s.text;
+  document.querySelectorAll("[data-ch]").forEach((b) => {
+    const c = b.dataset.ch, used = s.guessed.includes(c);
+    b.disabled = used || !!s.over || !s.mask;
+    b.classList.toggle("hit", used && s.mask.includes(c));
+    b.classList.toggle("miss", used && !s.mask.includes(c));
+  });
+  $("#s-win").textContent = s.score.win; $("#s-lose").textContent = s.score.lose;
+  $("#s-streak").textContent = s.score.streak; $("#s-best").textContent = s.score.best_streak;
+}
+const guess = async (ch) => draw(await post("/letter", { ch }));
+$("#keys").onclick = (e) => { const b = e.target.closest("[data-ch]"); if (b && !b.disabled) guess(b.dataset.ch); };
+document.onkeydown = (e) => { if (e.target.tagName !== "INPUT" && ABC.includes(e.key.toLowerCase().replace("ё", "е"))) guess(e.key); };
+$("#new").onclick = async () => { $("#msg").textContent = "загадывает…"; draw(await post("/new", { topic: $("#topic").value.trim() })); };
+fetch(API + "/state").then((r) => r.json()).then(draw);
+</script>
+</body>
+</html>

@@ -16,19 +16,22 @@ def _parse_when(when=None, in_minutes=None):
         return time.time() + float(in_minutes) * 60
     if not when:
         raise ValueError("нужно when или in_minutes")
-    w = when.strip().replace("Z", "")
-    for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M", "%H:%M", "%Y-%m-%d"):
-        try:
-            d = dt.datetime.strptime(w, fmt)
-            if fmt == "%H:%M":
-                now = dt.datetime.now()
-                d = now.replace(hour=d.hour, minute=d.minute, second=0, microsecond=0)
-                if d < now:
-                    d += dt.timedelta(days=1)
-            return d.timestamp()
-        except ValueError:
-            continue
-    return dt.datetime.fromisoformat(w).timestamp()
+    w = when.strip()
+    try:
+        t = dt.datetime.strptime(w, "%H:%M")               # только время — сегодня, а если прошло — завтра
+        now = dt.datetime.now()
+        d = now.replace(hour=t.hour, minute=t.minute, second=0, microsecond=0)
+        return (d + dt.timedelta(days=1) if d < now else d).timestamp()
+    except ValueError:
+        pass
+    if w.endswith(("Z", "z")):                             # модель дописывает «Z», имея в виду местное время:
+        w = w[:-1]                                         # иначе напоминание в Москве сдвигалось на 3 часа
+    d = dt.datetime.fromisoformat(w)                       # явный «+03:00» по-прежнему учитывается
+    if len(w) == 10:                                       # только дата — утром, а не в полночь
+        d = d.replace(hour=9)
+    if d.tzinfo is not None:                               # смещение указано — переводим в местное и убираем его
+        d = d.astimezone().replace(tzinfo=None)
+    return d.timestamp()
 
 
 def _fmt(ts):

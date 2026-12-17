@@ -42,6 +42,28 @@
   .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
   .opts .btn.wrong { border-color: #ff7a7a; background: rgba(255,122,122,.15); }
   #quiz-q { font-size: 17px; color: var(--text); }
+  #tab-quiz {max-width:680px}
+  #tab-quiz .score {gap:8px}
+  #quiz-tools {width:100%;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--glass);display:grid;gap:12px}
+  #quiz-tools .choices {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  #quiz-tools .choices>* {min-width:110px;flex:auto}
+  #quiz-tools select {background:var(--bg);color:var(--text);border:1px solid var(--line);padding:9px;border-radius:10px;font:inherit}
+  #quiz-tools small,#quiz-tools label,#pairs-msg {font-size:13px;color:var(--muted)}
+  #quiz-tools label {display:flex;gap:6px;align-items:center}
+  #quiz-tools .btn {padding:9px 12px}
+  #quiz-tools [hidden] {display:none!important}
+  #quiz-q,#quiz-opts button,#quiz-fact {overflow-wrap:anywhere;line-height:1.45}
+  #quiz-q {font-weight:600}
+  #quiz-fact {font-size:15px;text-align:center;color:var(--text)}
+  #quiz-opts button {min-width:0;min-height:54px}
+  #quiz-opts .right {background:#48bc892b;border-color:#51cc91}
+  #pairs-grid {display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:min(90vw,54vh,380px);aspect-ratio:1}
+  #pairs-grid button {font-size:clamp(22px,5vh,34px);padding:0;border-radius:14px;color:var(--accent);background:linear-gradient(145deg,var(--glass),transparent),var(--glass);border:1px solid var(--line);cursor:pointer}
+  #pairs-grid button:not(:disabled):hover {border-color:var(--accent)}
+  #pairs-grid button.open {border-color:var(--accent);background:var(--glass)}
+  #pairs-grid button.found {border-color:#59cdaa99;background:#59cdaa16}
+  #pairs-msg {min-height:19px}
+  @media(max-width:480px){.opts {grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -52,6 +74,7 @@
   <button data-tab="guess">Угадай число</button>
   <button data-tab="cities">Города</button>
   <button data-tab="quiz">Викторина</button>
+  <button data-tab="pairs">Найди пару</button>
 </nav>
 
 <section id="tab-ttt" class="on">
@@ -110,13 +133,27 @@
 
 <section id="tab-quiz">
   <div class="score">Верно: <b id="quiz-right">0</b> · мимо: <b id="quiz-wrong">0</b></div>
-  <div class="row"><select id="quiz-topic"><option value="">Любая тема</option><option>аниме</option><option>видеоигры</option><option>Майнкрафт</option>
-    <option>наука</option><option>история</option><option>география</option></select><button class="btn primary" id="quiz-new">Вопрос</button></div>
+  <div id="quiz-tools">
+    <div class="choices">
+      <select id="quiz-source" aria-label="Источник вопросов"><option value="offline">Без ИИ</option><option value="ai">Мой ИИ</option></select>
+      <select id="quiz-topic" aria-label="Тема"><option value="">Все темы</option><option value="space">Космос</option><option value="logic">Логика</option><option value="tech">Технологии и игры</option></select>
+      <input id="quiz-custom" hidden maxlength="72" aria-label="Своя тема" placeholder="Например, аниме 90-х">
+      <select id="quiz-level" hidden aria-label="Сложность"><option value="easy">Легко</option><option value="normal" selected>Средне</option><option value="hard">Сложно</option></select>
+    </div>
+    <small id="quiz-disclosure" hidden>Тема и прошлые вопросы по ней отправятся выбранному ИИ. Один запрос даёт до пяти вопросов. Возможны ошибки и расходы по тарифу.</small>
+    <div class="choices"><label><input type="checkbox" id="quiz-read">Озвучивать вопросы и реакции</label>
+      <button class="btn primary" id="quiz-new">Новый вопрос</button></div>
+  </div>
   <div class="msg" id="quiz-q"></div>
   <div class="opts" id="quiz-opts"></div>
   <div class="rounds" id="quiz-fact"></div>
 </section>
 
+<section id="tab-pairs">
+  <div class="score"><span>Пары <b id="pairs-total">0 / 8</b></span><span>Ходы <b id="pairs-moves">0</b></span><span>Рекорд <b id="pairs-best">—</b></span></div>
+  <div id="pairs-grid"></div><div id="pairs-msg" role="status">Открывайте по две карточки и запоминайте рисунки.</div>
+  <button class="btn" id="pairs-reset">Перемешать</button>
+</section>
 <script src="/ui/i18n.js"></script>
 <script>
 const API = "/api/plugins/games";
@@ -226,24 +263,99 @@ const citiesGo = async () => {
 $("#cities-go").onclick = citiesGo;
 $("#cities-in").onkeydown = (e) => { if (e.key === "Enter") citiesGo(); };
 $("#cities-new").onclick = async () => { const r = await post("/cities/new"); $("#cities-msg").textContent = r.text; $("#cities-log").textContent = ""; };
-$("#quiz-new").onclick = async () => {
-  $("#quiz-q").textContent = "придумывает вопрос…"; $("#quiz-opts").innerHTML = ""; $("#quiz-fact").textContent = "";
-  const r = await post("/quiz/new", { topic: $("#quiz-topic").value });
-  if (r.error) { $("#quiz-q").textContent = r.error; return; }
-  $("#quiz-q").textContent = r.q;
-  $("#quiz-opts").innerHTML = r.options.map((o, i) => `<button class="btn" data-i="${i}">${o.replace(/</g, "&lt;")}</button>`).join("");
+let quizToken, quizBusy=false;
+const tr=s=>window.i18n?.t?.(s) ?? s;
+$("#quiz-source").onchange=()=>{
+  const ai=$("#quiz-source").value==="ai";
+  $("#quiz-topic").hidden=ai;
+  for(const id of ["#quiz-level","#quiz-custom","#quiz-disclosure"]) $(id).hidden=!ai;
 };
-$("#quiz-opts").onclick = async (e) => {
-  const b = e.target.closest("[data-i]"); if (!b) return;
-  const r = await post("/quiz/answer", { i: +b.dataset.i });
-  if (r.error) return;
-  [...$("#quiz-opts").children].forEach((x, i) => { x.disabled = true; if (i === r.answer) x.classList.add("primary"); });
-  if (!r.ok) b.classList.add("wrong");
-  $("#quiz-fact").textContent = (r.ok ? "Верно! " : "Мимо. ") + (r.fact || "");
-  drawMore({ guess: { best: $("#guess-best").textContent, games: $("#guess-games").textContent }, cities: { me: $("#cities-me").textContent }, quiz: r.score });
+function lockQuiz(busy) {
+  quizBusy=busy;
+  for (const el of document.querySelectorAll("#quiz-tools input, #quiz-tools select, #quiz-tools button"))
+    el.disabled=busy;
+}
+$("#quiz-new").onclick = async () => {
+  if (quizBusy) return;
+  lockQuiz(true);
+  const source=$("#quiz-source").value;
+  const topic=$(source==="ai"?"#quiz-custom":"#quiz-topic").value;
+  $("#quiz-q").textContent=tr(source==="ai"?"Готовлю вопросы…":"Выбираю вопрос…");
+  $("#quiz-opts").replaceChildren(); $("#quiz-fact").textContent="";
+  try {
+    const r=await post("/quiz/new",{topic,source,level:$("#quiz-level").value,read:$("#quiz-read").checked});
+    if (r.error) {$("#quiz-q").textContent=tr(r.error);return;}
+    quizToken=r.token;
+    $("#quiz-q").textContent=r.q;
+    r.options.forEach((opt,i)=>{
+      const b=document.createElement("button");
+      b.className="btn"; b.dataset.i=i; b.textContent=opt;
+      $("#quiz-opts").append(b);
+    });
+  } catch {$("#quiz-q").textContent=tr("Не удалось получить вопрос.");}
+  finally {lockQuiz(false);}
+};
+$("#quiz-opts").onclick = async e=>{
+  const b=e.target.closest("button");
+  if (!b || b.disabled || quizBusy) return;
+  lockQuiz(true);
+  const buttons=[...$("#quiz-opts").children];
+  buttons.forEach(x=>x.disabled=true);
+  try{
+    const r=await post("/quiz/answer",{i:+b.dataset.i,token:quizToken});
+    if(r.error){$("#quiz-fact").textContent=tr(r.error);return;}
+    buttons[r.answer].classList.add("right");
+    if(!r.ok)b.classList.add("wrong");
+    $("#quiz-fact").textContent=(r.ok?tr("Верно!"):tr("Правильный ответ")+" — "+buttons[r.answer].textContent+".")+" "+r.fact;
+    $("#quiz-right").textContent=r.score.right;$("#quiz-wrong").textContent=r.score.wrong;
+  }catch{$("#quiz-fact").textContent=tr("Нет связи с приложением.");}
+  finally {lockQuiz(false);}
 };
 
-fetch(API + "/state").then((r) => r.json()).then((s) => { drawTTT(s.ttt); drawRPS(s.rps); drawDesk(s.desk); });
+// Only the best completed game is saved. Starting over cancels a pending flip.
+const symbols=["🦊","⛄","🌙","🎁","🧤","🦉","🎄","⭐"];
+let first,flipTimer,pairs,moves,best=0;
+try {best=Number(localStorage.getItem("pairs.best"))||0;}catch{}
+function stats(){
+  $("#pairs-total").textContent=pairs+" / 8";
+  $("#pairs-moves").textContent=moves;
+  $("#pairs-best").textContent=best||"—";
+}
+function startPairs(){
+  clearTimeout(flipTimer);flipTimer=null;first=null;pairs=moves=0;stats();
+  const deck=[...symbols,...symbols];
+  for(let i=deck.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [deck[i],deck[j]]=[deck[j],deck[i]];
+  }
+  $("#pairs-msg").textContent=tr("Открывайте по две карточки и запоминайте рисунки.");
+  $("#pairs-grid").replaceChildren();
+  deck.forEach((face,i)=>{
+    const b=document.createElement("button");
+    const close=()=>{b.disabled=false;b.className="";b.textContent="✧";b.setAttribute("aria-label",tr("Карточка")+" "+(i+1));};
+    close();
+    b.onclick=()=>{
+      if(flipTimer || b.disabled)return;
+      b.removeAttribute("aria-label");b.textContent=face;b.disabled=true;b.className="open";
+      if(!first){first={b,face,close};return;}
+      moves++;
+      const prev=first;first=null;
+      if(prev.face===face){
+        prev.b.className=b.className="found";
+        if(++pairs===8){
+          $("#pairs-msg").textContent=tr("Все пары найдены!");
+          if(!best||moves<best){best=moves;try{localStorage.setItem("pairs.best",best);}catch{}}
+        }
+      } else flipTimer=setTimeout(()=>{prev.close();close();flipTimer=null;},850);
+      stats();
+    };
+    $("#pairs-grid").append(b);
+  });
+}
+$("#pairs-reset").onclick=startPairs;
+startPairs();
+
+fetch(API + "/state").then((r) => r.json()).then((s) => { drawTTT(s.ttt); drawRPS(s.rps); drawDesk(s.desk); drawMore(s.more); });
 </script>
 </body>
 </html>

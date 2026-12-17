@@ -9,7 +9,10 @@
   status() -> "installed" | "missing" | "off"; install(log) / remove() — синхронные, их зовут в потоке.
 Ход установки уходит событием module.progress {id, text, pct} — его показывает вкладка.
 """
+import hashlib
+from functools import lru_cache
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -20,7 +23,7 @@ import urllib.request
 from pathlib import Path
 
 from . import bus
-from .config import ASCII_HOME, ROOT, _cache, config
+from .config import ASCII_HOME, DATA, MODELS_FIXED, MODELS_PICK, ROOT, _cache, _models, config
 
 HF_HUB = Path(os.environ.get("HF_HOME", _cache / "hf")) / "hub"
 _busy = {}
@@ -40,22 +43,64 @@ def _emit(**data):
                             step=_relay["step"], steps=_relay["steps"], name=_relay["name"], text=data.get("text", ""))
 
 
-def _download(url, dest, mid, label):
-    """Скачать файл с ходом в процентах (через .part — оборванная загрузка не выдаёт себя за готовую)."""
+@lru_cache(maxsize=24)
+def _file_digest(path, mtime_ns, size):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _verified(path, sha256):
+    try:
+        info = path.stat()
+        return _file_digest(path, info.st_mtime_ns, info.st_size) == sha256.lower()
+    except OSError:
+        return False
+
+
+def _download(url, dest, mid, label, sha256=None):
+    """Скачать файл с ходом в процентах (через .part — оборванная загрузка не выдаёт себя за готовую).
+
+    url — строка или список зеркал: пробуем по порядку, пока одно не ответит.
+    sha256 — ожидаемая контрольная сумма готового файла (сверяется до переименования .part).
+    """
+    if sha256 and _verified(dest, sha256):
+        _emit(id=mid, text=f"{label} уже скачан и проверен", pct=100)
+        return
+    urls = [url] if isinstance(url, str) else list(url)
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
-    req = urllib.request.Request(url, headers={"User-Agent": "Shikigami"})
-    with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
-        total = int(r.headers.get("Content-Length") or 0)
-        done = last = 0
-        while chunk := r.read(1 << 20):
-            f.write(chunk)
-            done += len(chunk)
-            pct = int(done * 100 / total) if total else None
-            if pct is not None and pct != last:
-                last = pct
-                _emit(id=mid, text=f"{label}: {done >> 20} из {total >> 20} МБ", pct=pct)
-    tmp.replace(dest)
+    last = None
+    for i, u in enumerate(urls, 1):
+        try:
+            where = f" ({i} из {len(urls)})" if len(urls) > 1 else ""
+            _emit(id=mid, text=f"{label}{where}: подключаюсь…", pct=None)
+            req = urllib.request.Request(u, headers={"User-Agent": "Shikigami"})
+            digest = hashlib.sha256()
+            with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
+                if "text/html" in r.headers.get("Content-Type", "").lower():
+                    raise RuntimeError("сервер вернул страницу вместо файла")
+                total = int(r.headers.get("Content-Length") or 0)
+                done = last_pct = 0
+                while chunk := r.read(1 << 20):
+                    f.write(chunk)
+                    digest.update(chunk)
+                    done += len(chunk)
+                    pct = int(done * 100 / total) if total else None
+                    if pct is not None and pct != last_pct:
+                        last_pct = pct
+                        _emit(id=mid, text=f"{label}: {done >> 20} из {total >> 20} МБ", pct=pct)
+            if not done or (total and done != total):
+                raise RuntimeError("загрузка оборвалась, повторите установку")
+            if sha256 and digest.hexdigest().lower() != sha256.lower():
+                raise RuntimeError("контрольная сумма не совпала")
+            tmp.replace(dest)
+            return
+        except Exception as e:
+            last = e
+            tmp.unlink(missing_ok=True)
+            if i < len(urls):
+                _emit(id=mid, text=f"{label}: зеркало {i} не подошло, пробую следующее…", pct=None)
+    raise RuntimeError(f"{label}: не скачалось ни с одного зеркала: {last}")
 
 
 def _uv():
@@ -71,6 +116,7 @@ LIBS = {
     "stt": (["faster-whisper", "sounddevice"], ["faster_whisper", "sounddevice", "onnxruntime"], None),
     "silero": (["torch"], ["torch"], "https://download.pytorch.org/whl/cpu"),
     "piper": (["sherpa-onnx"], ["sherpa_onnx"], None),
+    "gigaam": (["sherpa-onnx"], ["sherpa_onnx"], None),
 }
 
 
@@ -83,10 +129,21 @@ def _ensure_libs(kind, mid):
         return
     pkgs, _, index = LIBS[kind]
     _emit(id=mid, text=f"ставлю библиотеки: {', '.join(pkgs)}…", pct=None)
-    args = [_uv(), "pip", "install", "--python", sys.executable, *pkgs] + (["--index-url", index] if index else [])
-    r = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       env={**os.environ, "UV_CACHE_DIR": str(_cache / "uv-cache")}, creationflags=0x08000000)
-    if r.returncode:
+    args = [_uv(), "pip", "install", "--python", sys.executable, *pkgs]
+    indexes = [index]
+    if kind == "silero" and sys.platform == "win32":
+        indexes.append("https://pypi.org/simple")
+    for pos, source in enumerate(indexes):
+        if pos:
+            _emit(id=mid, text="Не удалось установить PyTorch с основного сервера. Пробую PyPI…", pct=None)
+        r = subprocess.run(args + (["--index-url", source] if source else []), capture_output=True,
+                           text=True, encoding="utf-8", errors="replace",
+                           env={**os.environ, "UV_CACHE_DIR": str(_cache / "uv-cache")}, creationflags=0x08000000)
+        if not r.returncode:
+            break
+    else:
+        if kind == "silero":
+            raise RuntimeError("Не удалось установить PyTorch для Silero. Проверьте доступ к download.pytorch.org и pypi.org и свободное место.")
         raise RuntimeError(f"библиотеки не встали: {(r.stderr or r.stdout)[-300:]}")
     importlib.invalidate_caches()
 
@@ -113,16 +170,59 @@ def _whisper(size, mb, desc, needs):
                 desc=desc, license="MIT", source="huggingface.co/Systran", status=status, install=install, remove=remove)
 
 
+# ---------- распознавание речи (GigaAM v3, sherpa-onnx) ----------
+# Только 4 файла с закреплёнными суммами, не весь репозиторий. Зеркало на GitHub — по решению хозяина.
+GIGAAM_HF = "https://huggingface.co/Alexxerm/gigaam-v3-e2e-rnnt-sherpa-onnx/resolve/main"
+GIGAAM_SHA256 = {
+    "encoder.int8.onnx": "aa4e9bd1d8f1b30534c0b56d743970be53fd102dba639c2b1cc06e2aa898ada0",
+    "decoder.onnx": "ea08443676485385c0dd31d938233bffaed6e52d47d84844c9b568589f1c9b27",
+    "joiner.onnx": "ade116563dbf66e503b0994efab6b5861412743e52bf31c39fc3fffa3783d5d1",
+    "tokens.txt": "39abae20e692998290c574e606f11a9edef2902a1995463fcff63d1490cf22b7",
+}
+
+
+def _gigaam():
+    from .voice.stt import GIGAAM_DIR
+
+    def status():
+        return "installed" if all((GIGAAM_DIR / f).exists() for f in GIGAAM_SHA256) and libs_ok("gigaam") else "missing"
+
+    def install():
+        _ensure_libs("gigaam", "voice-gigaam")
+        for name, sha in GIGAAM_SHA256.items():
+            _download(f"{GIGAAM_HF}/{name}", GIGAAM_DIR / name, "voice-gigaam", f"GigaAM: {name}", sha256=sha)
+        if not config.get("voice.enabled"):
+            config.update({"voice": {"enabled": True}})
+
+    def remove():
+        shutil.rmtree(GIGAAM_DIR, ignore_errors=True)
+        if config.get("voice.stt_model") == "gigaam":      # не оставляем выбранной модель, которой больше нет
+            config.update({"voice": {"stt_model": "small"}})
+
+    return dict(id="voice-gigaam", group="Распознавание речи", name="GigaAM v3 (русская)", size=227,
+                needs="процессор ~0,3 с на фразу, ~1 ГБ ОЗУ",
+                desc="Русская фраза целиком — точнее Whisper small: пунктуация, числа, «напомни в 18:30». "
+                     "Whisper tiny всё равно нужен, чтобы слышать имя. Только русский.",
+                license="MIT", source="huggingface.co/Alexxerm/gigaam-v3-e2e-rnnt-sherpa-onnx",
+                status=status, install=install, remove=remove)
+
+
 # ---------- голоса ----------
+# models.silero.ai не открывается из Украины; основное зеркало — ассет GitHub-релиза voice-models-v1.
+SILERO_MIRROR = "https://github.com/Timkin1337/Shikigami/releases/download/voice-models-v1"
+SILERO_SHA256 = "04cc9b1d08ce38bcaa9d02c488d80d3e6806d17f7eaa7c95982f36a3cbf50b2e"
+
+
 def _silero():
     from .voice.tts import MODELS
     f = MODELS / "v5_6_ru.pt"
+    urls = [f"{SILERO_MIRROR}/v5_6_ru.pt", "https://models.silero.ai/models/tts/ru/v5_6_ru.pt"]
     return dict(id="voice-silero", group="Голос", name="Silero (русский)", size=148, needs="процессор, чуть-чуть",
                 desc="Основной офлайн-голос: быстрый, внятный, без эмоций. Голоса xenia, baya, kseniya.",
-                license="CC BY-NC-SA 4.0 — только некоммерческое", source="models.silero.ai",
-                status=lambda: "installed" if f.exists() and libs_ok("silero") else "missing",
+                license="CC BY-NC-SA 4.0 — только некоммерческое", source="github.com/Timkin1337/Shikigami (зеркало)",
+                status=lambda: "installed" if libs_ok("silero") and _verified(f, SILERO_SHA256) else "missing",
                 install=lambda: (_ensure_libs("silero", "voice-silero"),
-                                 _download("https://models.silero.ai/models/tts/ru/v5_6_ru.pt", f, "voice-silero", "Silero")),
+                                 _download(urls, f, "voice-silero", "Silero", sha256=SILERO_SHA256)),
                 remove=lambda: f.unlink(missing_ok=True))
 
 
@@ -299,7 +399,7 @@ def all_modules():
         _whisper("small", 480, "Распознаёт команды. Хороший выбор для большинства ПК.", "процессор ~2 с на фразу"),
         _whisper("medium", 1500, "Точнее small на шумном микрофоне и редких словах, но втрое медленнее.",
                  "процессор ~6 с на фразу или видеокарта"),
-        _silero(), _piper(), _kokoro(), _espeech(), _designer(), _vision(),
+        _gigaam(), _silero(), _piper(), _kokoro(), _espeech(), _designer(), _vision(),
     ]
     for d in sorted((ROOT / "plugins").iterdir()):
         if d.is_dir() and not d.name.startswith((".", "_")) and (d / "plugin.py").exists():
@@ -323,9 +423,9 @@ def listing():
 # Голос и слух человек выбирает сам (в этом смысл модулей), но одним ответом: «каким голосом говорит» и «слышит ли».
 # Ответ — это модули И настройки к ним. Без настроек скачанный голос молчал: ответы в чате озвучиваются только
 # с voice.speak_typed, микрофон слушается только с voice.enabled, а ESpeech — только с voice.tts_engine=espeech.
-LIB_MB = {"stt": 110, "silero": 210, "piper": 40}       # примерный вес библиотек, которые модуль доставит сам
+LIB_MB = {"stt": 110, "silero": 210, "piper": 40, "gigaam": 25}   # примерный вес библиотек, которые модуль доставит сам
 _LIB_OF = {"whisper-tiny": "stt", "whisper-small": "stt", "whisper-medium": "stt", "voice-silero": "silero",
-           "voice-piper": "piper", "voice-kokoro": "piper"}
+           "voice-piper": "piper", "voice-kokoro": "piper", "voice-gigaam": "gigaam"}
 
 # голос: id, модули, движок (voice.tts_engine), для какого языка интерфейса (None — любой)
 VOICES = [
@@ -494,3 +594,188 @@ def start(mid, action):
     _busy[mid] = action
     threading.Thread(target=work, daemon=True).start()
     return True
+
+
+# ---------- где лежат модели: показать, перенести в другую папку ----------
+# Работающее ядро держит файлы моделей открытыми, поэтому не двигаем, а копируем в фоне; новая папка включается
+# после перезапуска (MODELS_PICK), старую удаляет drop_old() при следующем старте. Junction-ы (ttslab, piper —
+# латинские ссылки на окружения в cache) не копируются вглубь, а создаются заново в новой папке.
+MODELS_OLD = DATA / "models-old.json"
+KIT_AFTER = DATA / "kit-after-restart.json"     # набор из мастера: скачать уже в новую папку, после перезапуска
+
+
+def _tree_size(p):
+    total = 0
+    for d, dirs, files in os.walk(p):
+        dirs[:] = [x for x in dirs if not os.path.isjunction(os.path.join(d, x))]
+        for f in files:
+            try:
+                total += os.lstat(os.path.join(d, f)).st_size
+            except OSError:
+                pass
+    return total
+
+
+def _free_gb(p):
+    p = Path(p)
+    while not p.exists() and p != p.parent:
+        p = p.parent
+    try:
+        return round(shutil.disk_usage(p).free / 2 ** 30, 1)
+    except OSError:
+        return None
+
+
+def place_info():
+    return {"dir": str(_models), "free_gb": _free_gb(_models), "fixed": MODELS_FIXED,
+            "pending": MODELS_PICK.exists() and MODELS_PICK.read_text(encoding="utf-8").strip() != str(_models)}
+
+
+PLACE_MARK = ".shikigami-models"     # метка «эту папку создали мы»: чужие cache/voice-models не трогаем
+
+
+def _place_check(dest):
+    """Пустая строка — можно переносить; иначе — понятная причина, почему нет."""
+    if MODELS_FIXED:
+        return "Пути к моделям задал разработчик — переносить нечего."
+    if _busy:
+        return "Сейчас что-то скачивается или переносится — дождитесь конца."
+    p = Path(dest or "")
+    if not p.is_absolute():
+        return "Нужен полный путь, например D:\\ShikigamiData."
+    if not str(p).isascii():
+        return "Нужна папка с путём латиницей: голосовые модели не открываются по пути с кириллицей."
+    cur, new = _models.resolve(), p.resolve()
+    if new == cur:
+        return "Модели уже лежат там."
+    if cur in new.parents:
+        return "Нельзя переносить внутрь текущей папки."
+    if new == Path(new.anchor):
+        return "Корень диска не годится: выберите папку, например D:\\ShikigamiData."
+    try:
+        new.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return "В эту папку нельзя писать — выберите другую."
+    try:
+        entries = {x.name for x in new.iterdir()}
+    except OSError:
+        return "В эту папку нельзя писать — выберите другую."
+    # сюда копируются cache и voice-models; если рядом лежит чужое — при следующем переносе оно попадёт под rmtree
+    if entries - {"cache", "voice-models", PLACE_MARK}:
+        return "Папка не пуста — выберите новую или пустую папку."
+    if (entries & {"cache", "voice-models"}) and PLACE_MARK not in entries:
+        return "В папке уже есть cache или voice-models, но это не папка Shikigami — выберите другую."
+    try:
+        (new / ".write-test").write_text("ok")
+        (new / ".write-test").unlink()
+    except OSError:
+        return "В эту папку нельзя писать — выберите другую."
+    free = _free_gb(new)
+    if free is not None and free < 1:
+        return f"Там свободно {free} ГБ — мало для моделей."
+    return ""
+
+
+def _copy(src, dst, links, sizes):
+    """Копия дерева с ходом в процентах; junction-ы — в links (их пересоздаёт start_place)."""
+    def skip(d, names):
+        out = [n for n in names if os.path.isjunction(os.path.join(d, n))]
+        links.extend(Path(d) / n for n in out)
+        return out
+
+    def copy2(s, d):
+        shutil.copy2(s, d)
+        sizes["done"] += os.path.getsize(d)
+        pct = int(sizes["done"] * 100 / sizes["total"]) if sizes["total"] else None
+        if pct != sizes.get("pct"):
+            sizes["pct"] = pct
+            _emit(id="place", text=f"{sizes['done'] >> 30} из {sizes['total'] >> 30} ГБ", pct=pct)
+    if src.exists():
+        shutil.copytree(src, dst, ignore=skip, symlinks=True, copy_function=copy2, dirs_exist_ok=True)
+
+
+def start_place(dest, kit=None):
+    """Перенести модели в dest. Ход — module.progress id «place»; в конце done + restart.
+    kit — набор из мастера: после перезапуска скачается уже в новую папку."""
+    err = _place_check(dest)
+    if err:
+        return err
+    new = Path(dest).resolve()
+    pairs = [(_cache, new / "cache"), (ASCII_HOME, new / "voice-models")]
+
+    def work():
+        try:
+            links, sizes = [], {"done": 0, "total": sum(_tree_size(s) for s, _ in pairs)}
+            free = _free_gb(new)
+            if free is not None and sizes["total"] / 2 ** 30 + 1 > free:
+                _emit(id="place", text=f"не хватает места: нужно ~{sizes['total'] / 2 ** 30:.1f} ГБ, "
+                                       f"свободно {free} ГБ", pct=None, done=True, error=True)
+                return
+            # метку ставим до копии: если ПК выключат посреди переноса, в эту же папку разрешим повтор
+            (new / PLACE_MARK).write_text("Shikigami models\n", encoding="utf-8")
+            for src, dst in pairs:
+                _copy(src, dst, links, sizes)
+            old = _models.resolve()
+            for link in links:
+                target = Path(os.readlink(link).removeprefix("\\\\?\\"))
+                if old in target.parents:
+                    target = new / target.relative_to(old)
+                at = new / link.relative_to(old)
+                if not os.path.lexists(at):
+                    subprocess.run(["cmd", "/c", "mklink", "/J", str(at), str(target)], capture_output=True,
+                                   creationflags=0x08000000, check=True)
+                # При повторе возможна чужая папка или оборванная ссылка. Старое хранилище
+                # нельзя помечать к удалению до проверки каждой ссылки в новой копии.
+                if not at.is_junction() or not at.is_dir() or at.resolve() != target.resolve():
+                    raise OSError(f"не удалось восстановить ссылку на папку {at.name}")
+            MODELS_OLD.write_text(json.dumps([str(s) for s, _ in pairs]), encoding="utf-8")
+            if kit:
+                KIT_AFTER.write_text(json.dumps(kit), encoding="utf-8")
+            MODELS_PICK.write_text(str(new), encoding="utf-8")   # последним: до него новая папка не включится
+            _emit(id="place", text="готово", pct=100, done=True, restart=True)
+        except Exception as ex:
+            print("перенос моделей не удался:", ex, flush=True)
+            _emit(id="place", text=f"не вышло: {ex}"[:300], pct=None, done=True, error=True)
+        finally:
+            _busy.pop("place", None)
+
+    global _loop
+    import asyncio
+    _loop = asyncio.get_running_loop()
+    _busy["place"] = "move"
+    threading.Thread(target=work, daemon=True).start()
+    return ""
+
+
+def drop_old():
+    """После перезапуска в новой папке — удалить старые копии (только те, что записал start_place)."""
+    try:
+        old = json.loads(MODELS_OLD.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    keep = {_cache.resolve(), ASCII_HOME.resolve()}
+    for s in old:
+        p = Path(s)
+        if p.name not in ("cache", "voice-models") or p.resolve() in keep or any(k in p.resolve().parents or p.resolve() in k.parents for k in keep):
+            continue
+        for d, dirs, _ in os.walk(p):                        # сначала ссылки: rmtree не должен уйти по ним
+            for x in list(dirs):
+                if os.path.isjunction(os.path.join(d, x)):
+                    os.rmdir(os.path.join(d, x))
+                    dirs.remove(x)
+        shutil.rmtree(p, ignore_errors=True)
+        try:
+            p.parent.rmdir()                                 # C:/ProgramData/Shikigami — если опустела
+        except OSError:
+            pass
+    MODELS_OLD.unlink(missing_ok=True)
+
+
+def kit_after_restart():
+    """Набор, выбранный в мастере до переноса папки, — скачать сейчас, уже в новую."""
+    try:
+        kit = json.loads(KIT_AFTER.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    KIT_AFTER.unlink(missing_ok=True)
+    start_kit(kit.get("voice", "none"), kit.get("ears", "none"), kit.get("speak_typed", True))

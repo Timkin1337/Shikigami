@@ -6,6 +6,13 @@
 //   3. поверх — взгляд за курсором, дыхание, танец, дрожь от тычка; уши и хвост — свои объекты.
 // Взаимодействия: погладить по голове, тычки по зонам, перетаскивание, сон без внимания, меню по ПКМ.
 import * as THREE from "three";
+import { createArmGuard } from "./arm-guard.js";
+import { createReach, springAxis } from "./reach.js";
+import { winterActive } from "./winter.js";
+import { seasonal, disposeSeasonal, crownFit, fitHat, gripPose, placeGrip, scarfVisible } from "./seasonal.js";
+import { createCloth } from "./cloth.js";
+const ik = createReach(THREE);
+const solveArms = createArmGuard(THREE);
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
@@ -30,10 +37,10 @@ const camera = new THREE.PerspectiveCamera(24, W / H, 0.05, 30);
 // «Аниме-свет» как в Unity-компаньонах: один тёплый ключ сбоку-сверху (3/4) отбрасывает тени — от чёлки на лицо,
 // от груди на одежду, от юбки на ноги; заполнение слабое, чтобы у MToon была видна теневая сторона; холодный
 // контровой отделяет силуэт. 24.10 было ключ 3.0 + заливка 0.9 + контровой 0.9 «в лоб» — белое выжигалось, объёма не было.
-const keyLight = new THREE.DirectionalLight(0xfff1e2, Math.PI * 0.75);
+const keyLight = new THREE.DirectionalLight(0xfff2e7, Math.PI * 0.705);
 keyLight.position.set(1.4, 2.0, 1.4);
-const fillLight = new THREE.HemisphereLight(0xe6edff, 0x5a4034, 0.45);
-const backLight = new THREE.DirectionalLight(0xbfd6ff, 0.6);
+const fillLight = new THREE.HemisphereLight(0xe3edff, 0x997677, 0.55);
+const backLight = new THREE.DirectionalLight(0xb6d5ff, 0.67);
 backLight.position.set(-1.2, 1.4, -2);
 const shadowTarget = new THREE.Object3D();      // середина фигуры: тень считается в рамке ±1 м вокруг неё
 keyLight.target = shadowTarget;
@@ -55,13 +62,13 @@ addEventListener("resize", () => {
   frame();
 });
 
-let vrm = null, modelH = 1.5, cfg = {}, modelKey = "", mixer = null, anim = null, seenLang = null;
+let vrm = null, modelH = 1.5, cfg = {}, modelKey = "", modelRevision = "", mixer = null, anim = null, seenLang = null;
 const B = {};
 const clips = {};            // вид → [AnimationClip]
 const goff = {};             // кость → сглаженная добавка жеста (кватернион)
 const BONES = ["hips", "spine", "chest", "upperChest", "neck", "head", "leftShoulder", "rightShoulder", "leftUpperArm",
   "rightUpperArm", "leftLowerArm", "rightLowerArm", "leftHand", "rightHand", "leftUpperLeg", "rightUpperLeg",
-  "leftLowerLeg", "rightLowerLeg", "leftFoot", "rightFoot"];
+  "leftLowerLeg", "rightLowerLeg", "leftFoot", "rightFoot", "leftMiddleProximal", "rightMiddleProximal"];
 const st = {
   emotion: "neutral", emoUntil: 0, speaking: 0, mouth: 0, blinkAt: 2, blinkT: -1,
   thinking: false, listening: false, dancing: false, perched: false, sitting: 0,
@@ -85,22 +92,24 @@ function loadModel(force = false) {   // по очереди: смена мод�
 }
 async function doLoadModel(force) {
   cfg = await fetch("/api/config").then((r) => r.json()).catch(() => ({ avatar: {} }));
+  document.documentElement.dataset.theme = cfg.ui?.theme || "";   // облачко и меню в цветах выбранной темы
   const lang = cfg.ui?.lang || "auto";
   if (seenLang && lang !== seenLang) location.reload();          // сменили язык — реплики и подписи перечитать
   seenLang = lang;
   window.applyName?.(cfg.assistant_name);                         // сменили имя — облачка с {name} сразу с новым
   const models = await fetch("/api/models").then((r) => r.json()).catch(() => []);
-  const names = models.map((m) => m.name ?? m);
-  const name = cfg.avatar?.model && names.includes(cfg.avatar.model) ? cfg.avatar.model
-    : names[0];
+  const chosen = models.find(m => m.current) || models.find(m => m.name === cfg.avatar?.model) || models[0];
+  const name = chosen?.name ?? chosen;
+  const revision = chosen?.revision || "";
   if (!name) { say("Нет модели. Добавьте .vrm в «Гардеробе».", 8000); return; }
   const per = cfg.avatar?.per_model?.[name] || {};
   const key = name;
-  if (!force && key === modelKey && vrm) { frame(); applyTints(per.tint); if (home.on) syncRoom(); return; }   // размер, мебель, цвета
+  if (!force && key === modelKey && revision === modelRevision && vrm) { frame(); applyTints(per.tint); applyClothing(per.hidden); if (home.on) syncRoom(); return; }   // размер, мебель, цвета, части наряда
   const first = !vrm;
   const loader = new GLTFLoader();
   loader.register((p) => new VRMLoaderPlugin(p));
-  const gltf = await loader.loadAsync(`/models/${encodeURIComponent(name)}`);
+  loader.register((p) => ({ name: "hairOutline", beforeRoot() { hairOutline(p.json); } }));
+  const gltf = await loader.loadAsync(`/models/${encodeURIComponent(name)}?v=${encodeURIComponent(revision)}`);
   const next = gltf.userData.vrm;
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   (VRMUtils.combineSkeletons || VRMUtils.removeUnnecessaryJoints)?.(gltf.scene);
@@ -110,8 +119,22 @@ async function doLoadModel(force) {
   const nextAnim = makeProxy(next);
   const nextMixer = new THREE.AnimationMixer(nextAnim.root);
   const nextClips = await buildClips(next);
-  if (vrm) { poof(); scene.remove(vrm.scene); VRMUtils.deepDispose(vrm.scene); }
+  if (vrm) {
+    poof();
+    cloth.reset();
+    scene.remove(vrm.scene);
+    VRMUtils.deepDispose(vrm.scene);
+    if (st.pastime?.fly) st.pastime.fly.away = true;
+    const ball = st.pastime?.ball?.mesh;
+    if (ball) { ball.removeFromParent(); ball.geometry.dispose(); ball.material.dispose(); }
+    st.pastime = st.lookAt = null;
+    st.umbW = st.ptGrip = st.ptMouth = st.ptEyes = st.ptHappy = 0;
+    st.hat = st.umbrella = st.scarf = null;
+    st.hatVrm = st.umbrellaVrm = st.scarfVrm = null;
+  }
   modelKey = key;
+  modelRevision = revision;
+  portraitPng = "";
   for (const k of Object.keys(goff)) delete goff[k];
   vrm = next;
   st.baseYaw = vrm.scene.rotation.y;          // у VRM 0.x модель развёрнута на 180°; прогулка добавляет свой поворот
@@ -119,32 +142,83 @@ async function doLoadModel(force) {
   anim = nextAnim;
   mixer = nextMixer;
   mixer.addEventListener("finished", (e) => { if (e.action === st.oneShot) endOneShot(); });
+  cancelGrab();
   for (const n of BONES) B[n] = vrm.humanoid.getNormalizedBoneNode(n);
   B.hipsRest = B.hips.position.clone();
+  vrm.scene.updateMatrixWorld(true);
+  vrm.springBoneManager?.reset();
   vrm.update(0);
   const box = new THREE.Box3().setFromObject(vrm.scene);
   modelH = box.max.y - box.min.y;
+  captureRestPose();       // до первой позы: по этим костям крепятся шарф и другие предметы
   frame();
   fetch("/api/friendship").then((r) => r.json()).then((f) => { st.friend = f.enabled === false ? 0 : f.level; }).catch(() => {});
-  vrm.lookAt.target = lookTarget;
+  if (vrm.lookAt) vrm.lookAt.target = lookTarget;
   // Живой взгляд: у моделей глаза доходят до предела (8–12°) только при цели на 90° в сторону, а курсор отводит
   // взгляд градусов на 25 — глаза двигались на 2–3°, работала одна голова, и взгляд казался «стеклянным».
   // Предел достигается уже на 35°, и он чуть шире; голова поворачивается меньше — глаза ведут, голова догоняет.
-  const ap = vrm.lookAt.applier;
+  const ap = vrm.lookAt?.applier;
   for (const r of [ap?.rangeMapHorizontalInner, ap?.rangeMapHorizontalOuter, ap?.rangeMapVerticalUp, ap?.rangeMapVerticalDown]) {
     if (!r) continue;
     r.inputMaxValue = Math.min(r.inputMaxValue, 35);
     r.outputScale = Math.min(r.outputScale * 1.25, 16);
   }
   setClips(nextClips);
-  try { addSeatSprings(); } catch (e) { console.warn("юбка сидя:", e); }
+  cloth.bind(vrm, modelH);
+  try { addSeatSprings(); } catch (e) { console.warn("юбка сидя/интерактивная ткань:", e); }
   animeRim(next);
   animeLook(next);
   applyTints(per.tint, next);
+  applyClothing(per.hidden);
   poseFrame(0);            // первая поза — уже из анимации покоя
   scene.add(vrm.scene);
+  if (!chosen.thumb) sharePortrait();
   if (first) { setTimeout(() => gesture("wave", 2.4), 600); setTimeout(() => gesture("bow", 1.6), 3000); }
   else { setEmotion("happy", 3, false); sayLine("outfit", 4500); }
+}
+
+// Резервный портрет только для двух окон одного приложения, без записи на диск.
+const portraitChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("shikigami-vrm-portrait") : null;
+let portraitPng = "";
+if (portraitChannel) portraitChannel.onmessage = ({data}) => {
+  if (data?.request && data.name === modelKey && data.revision === modelRevision) sharePortrait();
+};
+function sharePortrait() {
+  if (!portraitChannel || !vrm || !B.head || !(modelH > 0)) return;
+  if (!portraitPng) {
+    const n = 224, r = modelH * 0.156;
+    const head = B.head.getWorldPosition(new THREE.Vector3());
+    const cam = new THREE.OrthographicCamera(-r, r, r, -r, 0.001, modelH * 2);
+    cam.position.copy(head);
+    cam.position.y += modelH * 0.018;
+    cam.position.z += modelH;
+    const previous = renderer.getRenderTarget();
+    const target = new THREE.WebGLRenderTarget(n, n);
+    target.texture.colorSpace = THREE.SRGBColorSpace;
+    try {
+      renderer.setRenderTarget(target);
+      renderer.render(scene, cam);
+      const pixels = new Uint8Array(n * n * 4);
+      renderer.readRenderTargetPixels(target, 0, 0, n, n, pixels);
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = n;
+      const ctx = canvas.getContext("2d"), image = ctx.createImageData(n, n);
+      for (let y = 0; y < n; y++) {
+        const offset = (n - y - 1) * n * 4;
+        image.data.set(pixels.subarray(offset, offset + n * 4), y * n * 4);
+      }
+      if (!pixels.some((v, i) => i % 4 === 3 && v > 30)) return;
+      ctx.putImageData(image, 0, 0);
+      portraitPng = canvas.toDataURL("image/png");
+    } catch (e) {
+      console.warn("Портрет аватара", e);
+      return;
+    } finally {
+      renderer.setRenderTarget(previous);
+      target.dispose();
+    }
+  }
+  portraitChannel.postMessage({name: modelKey, revision: modelRevision, png: portraitPng});
 }
 
 function frame() {
@@ -238,7 +312,8 @@ function makeProxy(model) {
 // и смещение таза в долях роста — подходит любой модели.
 const LOWER = /^(hips|left(Upper|Lower)Leg|right(Upper|Lower)Leg|leftFoot|rightFoot|leftToes|rightToes)$/;
 async function loadKclip(url, model, upperOnly = false) {
-  const c = await fetch(url).then((r) => r.json());
+  // no-cache: сверка по ETag; без неё окно держало старый клип из кеша и после правки файла, и после обновления
+  const c = await fetch(url, { cache: "no-cache" }).then((r) => r.json());
   const v0 = model.meta?.metaVersion === "0";            // у VRM 0.x оси X и Z развёрнуты
   const times = Float32Array.from({ length: c.frames }, (_, i) => i / c.fps);
   const tracks = [];
@@ -389,27 +464,55 @@ function animeRim(model) {
     for (const m of [].concat(o.material || [])) {
       if (!m?.isMToonMaterial || !m.parametricRimColorFactor) continue;
       const c = m.parametricRimColorFactor;
-      if (c.r + c.g + c.b > 0.05) continue;                 // автор модели задал свой — оставляем
-      c.setRGB(0.32, 0.27, 0.24);
-      m.parametricRimFresnelPowerFactor = 3.5;
+      if (c.r + c.g + c.b > 0.05 && m.parametricRimFresnelPowerFactor < 90) continue;                 // автор модели задал свой — оставляем
+      if (m.isOutline || /iris|eye|brow|mouth/i.test(m.name)) continue;
+      const hair = /hair|foxtail|catear|foxear|髪/i.test(m.name);
+      if (hair) c.setRGB(.25,.19,.14);
+      else c.setRGB(.13,.135,.18);
+      m.parametricRimFresnelPowerFactor = hair ? 3.3 : 4.2;
       m.parametricRimLiftFactor = 0.04;
       m.rimLightingMixFactor = 0.6;
     }
   });
 }
 
+// VRoid отдаёт волосы без обводки: светлые волосы сливаются с лицом и фоном. Включаем им ту же обводку, что у тела,
+// чуть тоньше — до загрузки, потому что сетку обводки three-vrm строит только при разборе файла.
+// shortcut: только VRM 1.0 (VRMC_materials_mtoon); у VRM 0.x свои materialProperties — дописать, если попросят.
+function hairOutline(json) {
+  const mt = (json.materials || []).map((m) => m.extensions?.VRMC_materials_mtoon).filter(Boolean);
+  const body = mt.find((e) => e.outlineWidthMode === "worldCoordinates" && e.outlineWidthFactor > 0);
+  if (!body || cfg.avatar?.hair_outline === false) return;
+  (json.materials || []).forEach((m) => {
+    const e = m.extensions?.VRMC_materials_mtoon;
+    if (!e || !/hair/i.test(m.name || "") || (e.outlineWidthMode && e.outlineWidthMode !== "none") || m.alphaMode === "BLEND") return;
+    Object.assign(e, { outlineWidthMode: "worldCoordinates", outlineWidthFactor: body.outlineWidthFactor * 0.75,
+      outlineColorFactor: body.outlineColorFactor || [0.06, 0.01, 0.015], outlineLightingMixFactor: 1 });
+  });
+}
+
 // Тени и обводка. Обводку VRoid задаёт в 0,8 мм — на экране её не видно, фигура сливается в пятно;
 // вдвое толще — контур как в аниме. Тени — от ключевого света (см. «сцена»).
+const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 function animeLook(model) {
   const box = new THREE.Box3().setFromObject(model.scene);
   shadowTarget.position.set(0, (box.min.y + box.max.y) / 2, 0);
   const k = cfg.avatar?.outline ?? 2;
   renderer.shadowMap.enabled = keyLight.castShadow = cfg.avatar?.shadows !== false;   // выключены — карта теней не считается
+  const styled = new Set();
   model.scene.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = o.receiveShadow = cfg.avatar?.shadows !== false;
     for (const m of [].concat(o.material || [])) {
-      if (m?.isMToonMaterial && m.outlineWidthFactor) m.outlineWidthFactor *= k;
+      if (!m || styled.has(m)) continue;
+      styled.add(m);
+      if (m.isMToonMaterial && m.outlineWidthFactor) {
+        const delicate = /eye|brow|mouth|iris|lash/i.test(m.name);
+        m.outlineWidthFactor *= delicate ? Math.min(k,1.3) : k;
+      }
+      // вырезанные по альфе пряди и ресницы: края сглаживает тот же MSAA, без лесенки (стоит ~0)
+      if (m?.alphaTest > 0) m.alphaToCoverage = true;
+      for (const t of [m?.map, m?.shadeMultiplyTexture]) if (t) t.anisotropy = maxAniso;   // текстура под углом не мылится
     }
   });
 }
@@ -418,7 +521,7 @@ function animeLook(model) {
 // Умножением цвета чёрные волосы розовыми не сделать — перерисовываем текстуру: оттенок и насыщенность берём у
 // выбранного цвета, светотень оставляем родной (яркость каждого пикселя масштабируется к яркости выбранного цвета).
 // Части — по именам материалов (VRoid: Hair, EyeIris, Tops/Bottoms/Onepiece/Shoes…); у моделей не из VRoid может не найтись.
-const TINT_PARTS = { hair: /hair|foxtail|catear|髪/i, eyes: /iris|eye_?iris|瞳/i, clothes: /cloth|tops|bottoms|onepiece|shoes|outer|dress|skirt|coat|服/i };
+const TINT_PARTS = { hair: /hair|foxtail|catear|foxear|髪/i, eyes: /iris|eye_?iris|瞳/i, clothes: /cloth|tops|bottoms|onepiece|shoes|outer|dress|skirt|coat|服/i };
 function tintPart(name) {
   if (/face|skin|body|mouth|brow|eyeline|eyelash|highlight|white/i.test(name) && !/hair/i.test(name)) return null;
   return Object.keys(TINT_PARTS).find((k) => TINT_PARTS[k].test(name)) || null;
@@ -482,6 +585,26 @@ function tintParts() {                  // какие части нашлись 
   const found = new Set();
   vrm?.scene.traverse((o) => { for (const m of [].concat(o.material || [])) { const p = m?.isMToonMaterial && tintPart(m.name || ""); if (p) found.add(p); } });
   return [...found];
+}
+const outfitVisibility = new WeakMap();
+function applyClothing(hidden = cfg.avatar?.per_model?.[modelKey]?.hidden || []) {
+  // У VRoid одежда — примитивы в слитом мешe, но у каждой свой материал. three честно пропускает material.visible=false.
+  // У каждой части есть и контурный материал «… (Outline)» — прятать надо оба, иначе остаётся видимый силуэт.
+  if (!vrm) return;
+  const clean = name => name.replace(/(?:\s*\(Outline\))+$/i, "").trim();
+  const off = new Set(hidden.map(clean));
+  vrm.scene.traverse((o) => {
+    for (const m of [].concat(o.material || [])) {
+      if (!m?.name) continue;
+      if (off.has(clean(m.name))) {
+        if (!outfitVisibility.has(m)) outfitVisibility.set(m, m.visible);
+        m.visible = false;
+      } else if (outfitVisibility.has(m)) {
+        m.visible = outfitVisibility.get(m);
+        outfitVisibility.delete(m);
+      }
+    }
+  });
 }
 
 // ---------- фоторежим: поза + PNG с прозрачным фоном ×2 ----------
@@ -613,6 +736,24 @@ function drape(j, root) {
   j.bone.matrixWorld.multiplyMatrices(j._parentMatrixWorld, j.bone.matrix);
 }
 
+// ---------- Захват ткани по треугольнику под курсором ----------
+const cloth = createCloth(THREE);
+function clothAt(x, y) {
+  if (home.on || phys.mode !== "ground" || st.sleeping || game.kind || st.pastime) return null;
+  return cloth.pick({ x:x*2/W-1, y:1-y*2/H }, camera);
+}
+function clothStart(e) {
+  if (!cloth.begin(clothAt(e.clientX, e.clientY), camera)) return false;
+  cloth.sx = e.screenX; cloth.sy = e.screenY; cloth.moved = false;
+  document.body.style.cursor = "grabbing";
+  return true;
+}
+function clothMove(e) {
+  if (!cloth.moved && Math.hypot(e.screenX-cloth.sx,e.screenY-cloth.sy) < 4) return;
+  cloth.moved = true;
+  cloth.move({ x:e.clientX*2/W-1, y:1-e.clientY*2/H }, camera);
+}
+
 // ---------- прикрепить предмет к кости (шляпа на Хэллоуин) ----------
 function attach(child, bone, worldPos, worldQuat) {
   bone.updateWorldMatrix(true, false);
@@ -623,32 +764,65 @@ function attach(child, bone, worldPos, worldQuat) {
   bone.add(child);
 }
 
+// ---------- предметы крепим по rest-позе, а не по текущему кадру анимации ----------
+// Шарф, созданный посреди поклона, раньше навсегда оставался с обратным наклоном той позы:
+// attach() запоминал ориентацию кости в момент создания. Здесь — ориентация кости до анимаций.
+const restPose = { bones: new Map() };
+function captureRestPose() {
+  restPose.bones.clear();
+  restPose.crown = crownFit(THREE, vrm, modelH);
+  vrm.scene.updateMatrixWorld(true);
+  for (const name of ["neck", "head", "leftHand", "rightHand"]) {
+    const b = vrm.humanoid.getRawBoneNode(name);
+    if (b) restPose.bones.set(name, { p: b.getWorldPosition(new THREE.Vector3()), q: b.getWorldQuaternion(new THREE.Quaternion()) });
+  }
+}
+function attachRest(child, name, offset, rotation) {
+  const r = restPose.bones.get(name), bone = vrm.humanoid.getRawBoneNode(name);
+  if (!r || !bone) return;
+  const inv = new THREE.Matrix4().compose(r.p, r.q, vec(1, 1, 1)).invert();
+  child.position.copy(r.p.clone().add(offset).applyMatrix4(inv));
+  child.quaternion.copy(r.q).invert();  // изделие строится в мировых осях, включая VRM 0.x
+  if (rotation) child.quaternion.multiply(rotation);
+  bone.add(child);
+  child.updateWorldMatrix(true, false);
+}
+
 // ---------- пальцы ----------
 // Ни в покое, ни в захвате движения пальцев нет — без этого ладони стоят «дощечками».
 // Расслабленная кисть: пальцы согнуты каскадом (мизинец сильнее), большой чуть к ладони; лёгкое шевеление.
 // Когда машет или показывает рукой — ладонь раскрыта.
 const FINGERS = [["Index", 0.8, 0.07], ["Middle", 1.0, 0], ["Ring", 1.1, -0.05], ["Little", 1.22, -0.11]];
 const JOINTS = [["Proximal", 0.38], ["Intermediate", 0.62], ["Distal", 0.42]];
-const OPEN_HAND = /wave|greet|call|guide|happy/;
+const OPEN_HAND = /wave|greet|call|guide|happy|bow/;
+// хват предмета (PT.hold): сгиб по пальцам [указательный, средний, безымянный, мизинец], разведение, большой палец [к ладони, сгиб]
+const HOLD = {
+  none: { c: [1, 1, 1, 1], sp: 1, th: [1, 1] },
+  wrap: { c: [1, 1, 1.05, 1.1], sp: 0.7, th: [1.8, 1.3] },          // чашка, телефон, веер: обхват, большой палец напротив
+  support: { c: [0.4, 0.35, 0.35, 0.4], sp: 1.8, th: [1.6, 0.6] },  // торт, книга снизу: пальцы почти прямые и врозь, большой — на бок
+  pinch: { c: [0.65, 0.8, 1.2, 1.3], sp: 0.5, th: [2.2, 1.7] },     // конверт за уголок: большой и указательный сходятся, остальные поджаты
+};
 function fingersTick(dt, t, v0) {
   const shot = st.oneShot?.getClip().name || "";
   st.curl = damp(st.curl ?? 0.75, st.ptGrip ? st.ptGrip : OPEN_HAND.test(shot) ? 0.22 : st.patting ? 0.9 : 0.75, 4, dt);
+  const ht = HOLD[st.ptGrip ? st.ptHold || "wrap" : "none"], h = (st.hold ??= { c: [1, 1, 1, 1], sp: 1, th: [1, 1] });
+  h.c = h.c.map((v, i) => damp(v, ht.c[i], 4, dt)); h.sp = damp(h.sp, ht.sp, 4, dt); h.th = h.th.map((v, i) => damp(v, ht.th[i], 4, dt));
   for (const side of ["left", "right"]) {
     const s = side === "left" ? -1 : 1;                   // сгиб к ладони: у левой руки вокруг Z «минус», у правой «плюс»
     FINGERS.forEach(([f, k, spread], fi) => {
-      const wob = Math.sin(t * 0.7 + fi * 0.9 + (side === "left" ? 0 : 2)) * 0.05;
+      const wob = Math.sin(t * 0.7 + fi * 0.9 + (side === "left" ? 0 : 2)) * 0.05 * (st.ptGrip ? 0.3 : 1);   // с предметом пальцы не «бегают»
       JOINTS.forEach(([j, a], ji) => {
         const node = vrm.humanoid.getNormalizedBoneNode(side + f + j);
         if (!node) return;
-        const ang = (st.curl + wob) * a * k;
-        node.quaternion.setFromEuler(e3.set(0, ji === 0 ? -s * spread * v0 : 0, s * ang * v0));
+        const ang = (st.curl + wob) * a * k * h.c[fi];
+        node.quaternion.setFromEuler(e3.set(0, ji === 0 ? -s * spread * h.sp * v0 : 0, s * ang * v0));
       });
     });
     // большой палец: к ладони и чуть согнут
     const th = [["ThumbMetacarpal", 0.25, 0.15], ["ThumbProximal", 0.1, 0.3], ["ThumbDistal", 0, 0.35]];
     for (const [j, y, z] of th) {
       const node = vrm.humanoid.getNormalizedBoneNode(side + j);
-      if (node) node.quaternion.setFromEuler(e3.set(0, s * y * st.curl * v0, s * z * st.curl * v0));
+      if (node) node.quaternion.setFromEuler(e3.set(0, s * y * st.curl * h.th[0] * v0, s * z * st.curl * h.th[1] * v0));
     }
   }
 }
@@ -732,6 +906,7 @@ const EMO_GESTURE = { angry: "angry", shy: "shy", happy: "happy", sad: "sad", su
 
 function gesture(name, sec = 2.5, fromEmotion = false) {
   if (st.sleeping && name !== "sleep") return;
+  if (name === "greet" && !clips.greet?.length) name = "wave";   // клип «двумя руками» снят (руки шли сквозь грудь)
   // клип всем телом (если есть файл) важнее жеста кодом; но от эмоций — не чаще раза в 25 с,
   // и не когда она сидит на окне или висит в руке
   const t = clock.elapsedTime;
@@ -802,16 +977,24 @@ function planGlance(ctx) {
   return null;
 }
 
+let nextFrameAt = 0, hadEffects = false;
 function animate() {
   if (st.gameMode && !st.camMode) { clock.getDelta(); setTimeout(animate, 1000); return; }   // игровой режим: ни кадра, пока игра
   if (st.camMode) setTimeout(animate, 1000 / 24);      // «вебка»: 24 кадра хватает, остальное — игре
   else requestAnimationFrame(animate);
+  // не чаще 60 кадров (на экране 144 Гц было 144: процесс GPU ~0.4 ядра постоянно), скрытое окно — 10
+  const now = performance.now(), step = document.hidden ? 100 : 1000 / 60;
+  if (!st.camMode && now < nextFrameAt - 2) return;          // −2 мс: на 60 Гц vsync не попадал бы через кадр
+  nextFrameAt = now - nextFrameAt > 100 ? now + step : nextFrameAt + step;
   const dt = Math.min(clock.getDelta(), 0.05);
   if (vrm) { poseFrame(dt); cuteTick(dt, clock.elapsedTime); }
   tickFx(dt);
   if (timers.length) timerTick(dt);
   renderer.render(scene, camera);
-  fxRenderer.render(fxScene, camera);
+  // Последний пустой кадр очищает холст после исчезновения частиц.
+  if (fx.length || hadEffects) fxRenderer.render(fxScene, camera);
+  hadEffects = fx.length > 0;
+  window.__k.drawRig?.();
   window.__k.onFrame?.(dt);          // для замеров плавности (avatar-debug.js)
 }
 
@@ -1006,7 +1189,7 @@ function poseFrame(dt) {
   if (st.ptHappy) target.happy = Math.max(target.happy || 0, st.ptHappy);      // занятие: улыбается книге, телефону
   for (const e of EXPRS) {
     cur[e] = damp(cur[e], target[e] || 0, 6, dt);
-    vrm.expressionManager.setValue(e, cur[e]);
+    vrm.expressionManager?.setValue(e, cur[e]);
   }
   if (t > st.blinkAt && st.blinkT < 0) st.blinkT = 0;
   let blink = 0;
@@ -1022,13 +1205,31 @@ function poseFrame(dt) {
   }
   st.eyesClosed = damp(st.eyesClosed || 0, st.sleeping || st.patting || name === "stretch" ? 1 : st.ptEyes || 0, 8, dt);
   st.winkW = damp(st.winkW || 0, t < (st.winkUntil || 0) ? 1 : 0, 9, dt);    // во сне приоткрывает один глаз
-  vrm.expressionManager.setValue("blink", Math.max(st.eyesClosed * (1 - st.winkW), cur.happy > 0.6 ? 0 : blink));
-  vrm.expressionManager.setValue("blinkLeft", st.eyesClosed * st.winkW);
+  vrm.expressionManager?.setValue("blink", Math.max(st.eyesClosed * (1 - st.winkW), cur.happy > 0.6 ? 0 : blink));
+  vrm.expressionManager?.setValue("blinkLeft", st.eyesClosed * st.winkW);
   st.mouth = damp(st.mouth, st.speaking, 18, dt);
-  vrm.expressionManager.setValue("aa", Math.max(st.mouth, st.ptMouth || 0));
-  vrm.expressionManager.setValue("oh", st.mouth * 0.3 * (0.5 + 0.5 * Math.sin(t * 13)));
+  vrm.expressionManager?.setValue("aa", Math.max(st.mouth, st.ptMouth || 0));
+  vrm.expressionManager?.setValue("oh", st.mouth * 0.3 * (0.5 + 0.5 * Math.sin(t * 13)));
 
+  grabTick(dt);
+  cloth.tick(dt);
+  // У предметов собственный хват. Во время выхода из действия возвращаем коррекцию плавно.
+  solveArms(B, modelH, dt, cfg.avatar?.arm_guard !== false,
+    home.on || (st.pastime && !st.pastime.ending) || st.sleeping || st.patting);
+  const folding = name === "bow" || /bow/i.test(st.oneShot?.getClip().name || "");
+  const canFold = !st.dragging && !st.pastime && !st.sleeping && !st.patting && cfg.avatar?.arm_guard !== false;
+  st.fold = damp(st.fold || 0, folding && canFold ? 1 : 0, 15, dt);
+  if (st.fold > .001) ik.bow(B, modelH, st.fold);
+  if (held.side && held.weight > .001) ik.drag(B, held.side, held.target, held.weight, modelH);
+  const fan = st.pastime?.name === "fan" ? st.pastime : null;
+  const fanBeat = fan ? Math.sin((t - fan.t0) * 11) : 0;
+  if (fan || st.umbW > .01) {
+    const w = fan ? fan.w : st.umbW;
+    gripPose(THREE, vrm, fan ? "fan" : "umbrella", Math.min(1, w / .9), fanBeat);
+  }
   vrm.update(dt);
+  if (st.umbrella) placeGrip(THREE, vrm, st.umbrella, "umbrella", modelH);
+  if (fan?.prop) placeGrip(THREE, vrm, fan.prop, "fan", modelH, fanBeat);
 }
 function addRot(node, x, y, z) {
   if (!node) return;
@@ -1255,7 +1456,7 @@ function holiday() {
   const d = new Date(), m = d.getMonth() + 1, day = d.getDate();
   const bd = String(cfg.user_birthday || "").match(/^(\d{1,2})\.(\d{1,2})/);
   if (bd && +bd[1] === day && +bd[2] === m) return "birthday";
-  if ((m === 12 && day >= 20) || (m === 1 && day <= 7)) return "newyear";
+  if (winterActive(cfg.ui?.winter)) return "newyear";
   if (halloween()) return "halloween";
   return null;
 }
@@ -1403,7 +1604,7 @@ const breathK = (t) => {                                     // 4-7-8: 0 → 1 �
   return ph < 4 ? ease(ph / 4) : ph < 11 ? 1 : 1 - ease((ph - 11) / 8);
 };
 const PT = {
-  book: { dur: [26, 40], grip: 0.85, prop: "book",
+  book: { dur: [26, 40], grip: 0.85, hold: "support", prop: "book",
     pose: (t) => { const g = hump(t, 9, 1.8, 4);           // поднимает глаза от книги
       return { ...both([-0.42, -0.5, -1.18], [0, -1.55, 0], [0.25, 0, 0]),         // книга у груди, не перед лицом
         neck: [0.32 - g * 0.3, 0, 0], head: [0.14 - g * 0.1, 0, 0], spine: [0.05, 0, 0] }; },
@@ -1433,7 +1634,7 @@ const PT = {
         neck: [0.05 - (p?.ball?.h || 0) * 0.35, 0, 0] }; },
     happy: () => 0.35 },
   fan: { dur: [10, 16], grip: 0.85, prop: "fan", hot: true,                        // жарко — обмахивается веером
-    pose: (t) => ({ ...arm("right", [-0.55, -0.2, -0.95], [0, -1.85, Math.sin(t * 11) * 0.12], [0, 0, 0.45 * Math.sin(t * 11)]),   // веер у щеки, сбоку
+    pose: (t) => ({ ...arm("right", [-0.55, -0.2, -0.95], [0, -1.56, Math.sin(t * 11) * 0.12], [0, 0, 0.45 * Math.sin(t * 11)]),   // веер у щеки, сбоку
       neck: [-0.05, 0, 0.05] }), eyes: () => 0.35 },
   // дыхание 4-7-8 вместе с вами: вдох 4 с — руки поднимаются ладонями вверх, задержка 7 с — глаза прикрыты,
   // выдох 8 с — руки опускаются. Подсказка и счёт — облачком. Только по просьбе («давай подышим»)
@@ -1445,9 +1646,9 @@ const PT = {
     label: (t) => { const ph = t % 19;
       return ph < 4 ? `Вдох носом… ${4 - Math.floor(ph)}` : ph < 11 ? `Задержи дыхание… ${11 - Math.floor(ph)}` : `Выдох ртом… ${19 - Math.floor(ph)}`; } },
   // праздничные — только по событию ядра (день рождения, Новый год), не от скуки
-  cake: { dur: [9, 9], grip: 0.85, prop: "cake", confetti: true, festive: true,
-    pose: () => ({ ...both([-0.7, -0.38, -1.1], [0, -1.45, 0], [0.1, 0, 0]), neck: [0.08, 0, 0.08] }), happy: () => 0.85 },
-  letter: { dur: [5.5, 5.5], grip: 0.9, prop: "letter", festive: true,          // протягивает конверт вам
+  cake: { dur: [9, 9], grip: 0.85, hold: "support", prop: "cake", confetti: true, festive: true,
+    pose: () => ({ ...both([-0.5, -0.5, -1.2], [0, -1.3, 0], [-0.9, 0, 0]), neck: [0.12, 0, 0.08] }), happy: () => 0.85 },
+  letter: { dur: [5.5, 5.5], grip: 0.9, hold: "pinch", prop: "letter", festive: true,          // протягивает конверт вам
     pose: () => ({ ...both([-0.95, -0.72, -1.05], [0, -0.7, 0], [0.1, 0, 0]), neck: [0.06, 0, -0.08], spine: [0.05, 0, 0] }), happy: () => 0.5 },
   confetti: { dur: [6, 6], confetti: true, festive: true,
     pose: (t) => ({ ...both([-0.2, 0, 0.9 + Math.sin(t * 8) * 0.15], [0, 0, 0.3], [0, 0, 0]), spine: [-0.06, 0, 0] }), happy: () => 0.9 },
@@ -1506,19 +1707,15 @@ function ptProp(kind) {
       flame.scale.y = 1.6; flame.position.y = h * 0.052;
       g.add(base, cream, candle, flame);
       bone = vrm.humanoid.getRawBoneNode("upperChest") || vrm.humanoid.getRawBoneNode("chest");
-      pos = palm("left").add(palm("right")).multiplyScalar(0.5).add(vec(0, h * 0.02, 0));
+      pos = palm("left").add(palm("right")).multiplyScalar(0.5).add(vec(0, h * 0.03, 0));      // дно — на ладонях
       attach(g, bone, pos, vrm.scene.quaternion.clone());                       // торт стоит прямо
       ptPoof(pos, 0.5);
       return g;
     }
     if (kind === "fan") {                                                        // складной веер-полукруг
-      const leaf = new THREE.Mesh(new THREE.CircleGeometry(h * 0.06, 20, 0, Math.PI), M(0xff9ec4, 0.8));
-      leaf.material.side = THREE.DoubleSide; g.add(leaf);
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(h * 0.004, h * 0.03, h * 0.004), M(0x8a5a33, 0.6));
-      rib.position.y = -h * 0.012; g.add(rib);
-      bone = vrm.humanoid.getRawBoneNode("rightHand");
-      pos = palm("right").add(vec(0, h * 0.03, 0));
-      attach(g, bone, pos, new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(head, pos, vec(0, 1, 0))));
+      g.add(seasonal(THREE, "fan", h));
+      pos = palm("right");
+      placeGrip(THREE, vrm, g, "fan", h);
       ptPoof(pos, 0.4);
       return g;
     }
@@ -1578,6 +1775,7 @@ function pastimeTick(dt, t, v0) {
     const text = p.ending ? "" : d.label(lt);
     if (text !== p.label) { p.label = text; if (text) say(text, 0); else hideBubble(); }
   }
+  if (p.ending && p.name === "fan" && p.w < .9) dropProp(p);
   if (p.ending && p.w < 0.03) {
     dropProp(p);
     if (p.fly) p.fly.away = true;
@@ -1594,7 +1792,12 @@ function pastimeTick(dt, t, v0) {
     if (/Arm|Hand/.test(bone)) node.quaternion.slerp(qt.setFromEuler(e3.set(r[0] * v0, r[1], r[2] * v0)), p.w);
     else node.quaternion.multiply(q.setFromEuler(e3.set(r[0] * p.w * v0, r[1] * p.w, r[2] * p.w * v0)));
   }
+  // торт, конверт и книга висят на upperChest, а руки — поза кодом от плеча: плечи из клипа (idle, жест поверх
+  // праздничного) уводили ладони от предмета на 3–40 см (anim_check.py --props). Держим плечи в покое.
+  if (d.prop === "book" || d.prop === "cake" || d.prop === "letter")
+    for (const s of ["leftShoulder", "rightShoulder"]) B[s]?.quaternion.slerp(qt.identity(), p.w);
   st.ptGrip = d.grip && p.w > 0.5 ? d.grip : 0;
+  st.ptHold = d.hold;
   st.ptEyes = (d.eyes ? d.eyes(lt) : 0) * p.w;
   st.ptMouth = (d.mouth ? d.mouth(lt) : 0) * p.w;
   st.ptHappy = (d.happy ? d.happy(lt) : 0) * p.w;
@@ -1685,40 +1888,30 @@ function wardrobeTick(dt, t, v0) {
   const umbrellaOn = !!wx?.rain && !st.pastime && !st.oneShot && !st.dragging && !st.sleeping && !home.on && phys.mode !== "hang";
   st.umbW = damp(st.umbW || 0, umbrellaOn ? 1 : 0, 3, dt);
   if (st.umbW > 0.01) {                                      // зонтик: правая рука держит его над головой
-    const r1 = arm("right", [-0.35, -0.35, -0.55], [0, -1.75, 0], [0, 0, 0]);
+    const r1 = arm("right", [-0.35, -0.35, -0.55], [0, -1.46, 0], [0, 0, 0]);
     for (const [bone, r] of Object.entries(r1)) B[bone]?.quaternion.slerp(qt.setFromEuler(e3.set(r[0] * v0, r[1], r[2] * v0)), st.umbW);
   }
   if (umbrellaOn && st.umbW > 0.9 && (!st.umbrella || st.umbrellaVrm !== vrm)) {
     vrm.scene.updateMatrixWorld(true);
-    const h = modelH, g = new THREE.Group();
-    // купол видно снизу — изнанку подсвечиваем, иначе выходит чёрный блин; ручка проходит сквозь ладонь
-    const canopy = new THREE.Mesh(new THREE.ConeGeometry(h * 0.2, h * 0.07, 16, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0x8cc4ff, roughness: 0.6, side: THREE.DoubleSide, emissive: 0x4a7cc0, emissiveIntensity: 0.55 }));
-    canopy.position.y = h * 0.36;
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.0035, h * 0.0035, h * 0.44, 6), new THREE.MeshStandardMaterial({ color: 0x5a4a3a }));
-    shaft.position.y = h * 0.14;
-    const crook = new THREE.Mesh(new THREE.TorusGeometry(h * 0.012, h * 0.0035, 6, 12, Math.PI), new THREE.MeshStandardMaterial({ color: 0x5a4a3a }));
-    crook.position.set(h * 0.012, -h * 0.08, 0); crook.rotation.z = Math.PI;
-    g.add(canopy, shaft, crook);
+    const h = modelH, g = seasonal(THREE, "umbrella", h);
     const pos = palm("right");
-    attach(g, vrm.humanoid.getRawBoneNode("rightHand"), pos, vrm.scene.quaternion.clone());
+    placeGrip(THREE, vrm, g, "umbrella", h);
     st.umbrella = g; st.umbrellaVrm = vrm;
     ptPoof(pos.add(vec(0, h * 0.2, 0)), 0.6);
   }
-  if (st.umbrella && (!umbrellaOn || st.umbrellaVrm !== vrm) && st.umbW < 0.5) {
-    st.umbrella.parent?.remove(st.umbrella); st.umbrella = null;
+  if (st.umbrella && (!umbrellaOn || st.umbrellaVrm !== vrm) && st.umbW < 0.9) {
+    disposeSeasonal(st.umbrella); st.umbrella = null;
   }
-  // шарф в мороз (и в снег): толстое кольцо на шее + конец, свисающий на грудь; пар изо рта
-  const scarfOn = !!(wx?.cold || wx?.snow) && !home.on;
+  // шарф в мороз (и в снег): складки, два конца с бахромой; пар изо рта.
+  // Ручное включение сохраняется независимо от прогноза и праздника.
+  // Под Новый год (20.12–7.01) вместо шарфа — колпак Санты, если включён (fun.hat) и не снят отдельно.
+  const santaHat = cfg.fun?.hat !== false && holiday() === "newyear";
+  const scarfOn = scarfVisible(cfg.fun, wx, home.on, santaHat);
   if (scarfOn && (!st.scarf || st.scarfVrm !== vrm)) {
-    const h = modelH, g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0xd8364a, roughness: 0.95 });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(h * 0.045, h * 0.016, 10, 24), m);
-    ring.rotation.x = Math.PI / 2; ring.scale.set(1, 0.85, 1);
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(h * 0.03, h * 0.11, h * 0.012), m);
-    tail.position.set(h * 0.02, -h * 0.055, h * 0.04); tail.rotation.z = 0.12;
-    g.add(ring, tail);
-    const neck = vrm.humanoid.getRawBoneNode("neck");
-    attach(g, neck, neck.getWorldPosition(new THREE.Vector3()).add(vec(0, -h * 0.005, h * 0.005)), vrm.scene.quaternion.clone());
+    const h = modelH, g = seasonal(THREE, "scarf", h);
+    const neck = restPose.bones.get("neck") || restPose.bones.get("head");
+    const fallback = restPose.bones.has("neck") ? 0 : -.045*h;
+    if (neck) attachRest(g, fallback ? "head" : "neck", vec(0, fallback, 0));
     st.scarf = g; st.scarfVrm = vrm;
   }
   if (st.scarf) st.scarf.visible = scarfOn && st.scarfVrm === vrm;
@@ -1904,6 +2097,7 @@ function camBusy() {
 // игровой режим: прятаться совсем или стать «вебкой» в углу экрана с игрой (behavior.game_style: auto — вебка,
 // когда экран один и спрятанную её было бы негде видеть; hide; cam). Размер, угол и прозрачность — avatar.cam.
 async function setGameMode(on) {
+  await loadChain;   // ядро шлёт game.mode сразу при подключении — раньше настроек: стиль «вебка» терялся, окно пряталось
   const style = cfg.behavior?.game_style || "auto";
   let cam = false;
   if (on && style !== "hide") cam = style === "cam" || (await K.screens?.().catch(() => null))?.length === 1;
@@ -1976,6 +2170,13 @@ function connect() {
         break;
       case "notify": if (home.on) home.room.blink(); activity(); say(`${m.title}: ${m.text}`, 10000); setEmotion("surprised", 3); break;
       case "config.changed": loadModel(); break;
+      case "avatar.outfit":
+        if (m.model === modelKey) {
+          cfg.avatar ??= {}; cfg.avatar.per_model ??= {}; cfg.avatar.per_model[modelKey] ??= {};
+          cfg.avatar.per_model[modelKey].hidden = m.hidden || [];
+          applyClothing(m.hidden || []);
+        }
+        break;
       case "animations.changed": reloadClips(); break;
       case "lines.changed": loadLines(); break;
       case "avatar.demo": demo(); break;
@@ -2015,6 +2216,73 @@ function connect() {
 }
 
 // ---------- мышь ----------
+const held = { side: null, target: new THREE.Vector3(), weight: 0, tilt: 0, spin: 0 };
+function bodyPixels() {
+  return modelH * H / (2 * Math.max(.01, camera.position.z) * Math.tan(camera.fov * Math.PI / 360));
+}
+function pickHand(e) {
+  if (home.on || st.camMode || st.pastime || st.sleeping || game.kind) return null;
+  let nearest = null, radius = Math.max(9, Math.min(30, bodyPixels() * .042));
+  for (const side of ["left","right"]) {
+    const hand = B[side+"Hand"];
+    if (!hand || !B[side+"LowerArm"]) continue;
+    const pos = hand.getWorldPosition(new THREE.Vector3());
+    const at = toScreen(pos);
+    const finger = B[side+"MiddleProximal"];
+    if (finger) pos.lerp(finger.getWorldPosition(new THREE.Vector3()),.6);
+    const p = toScreen(pos), dist = Math.hypot(p.x-e.clientX,p.y-e.clientY);
+    if (dist >= radius) continue;
+    nearest = {side, x: at.x, y: at.y, z: hand.getWorldPosition(pos).project(camera).z};
+    radius = dist;
+  }
+  return nearest;
+}
+function grabTick(dt) {
+  const d = st.dragging && drag;
+  let lean = 0;
+  if (d) {
+    const hand = d.hand, px = bodyPixels();
+    const stretch = hand ? .115 * px : 0;
+    const dx = d.x-d.sx, dy = d.y-d.sy;
+    const hold = Math.min(.95, stretch / Math.max(1, Math.hypot(dx, dy)));
+    const tx = d.ox + dx*(1-hold), ty = d.oy + dy*(1-hold);
+    const freq = hand ? 18 : 26;
+    [d.wx,d.vx] = springAxis(d.wx,d.vx,tx,dt,freq);
+    [d.wy,d.vy] = springAxis(d.wy,d.vy,ty,dt,freq);
+    // Keep fast flicks inside the transparent viewport.
+    const lag = Math.max(8, Math.min(W*.18,px*.13));
+    d.wx = THREE.MathUtils.clamp(d.wx, tx-lag, tx+lag);
+    d.wy = THREE.MathUtils.clamp(d.wy, ty-lag, ty+lag);
+    const x = Math.round(d.wx), y = Math.round(d.wy);
+    if (x !== d.sentX || y !== d.sentY) {
+      K.placeAvatar?.(x,y);
+      d.sentX=x; d.sentY=y;
+      st.win.x=x; st.win.y=y;
+    }
+    lean = THREE.MathUtils.clamp((d.wx-d.ox-dx)/px * 1.2,-.19,.19);
+    if (hand) {
+      held.side = hand.side;
+      held.target.set((hand.x+dx+d.ox-x)*2/W-1, 1-(hand.y+dy+d.oy-y)*2/H, hand.z).unproject(camera);
+    }
+  }
+  held.weight = damp(held.weight, d?.hand ? 1 : 0, d ? 30 : 12, dt);
+  [held.tilt,held.spin] = springAxis(held.tilt,held.spin,lean,dt,16);
+  addRot(B.spine,0,0,held.tilt);
+  addRot(B.head,0,0,-held.tilt*.4);
+  for (const side of ["left","right"]) addRot(B[side+"UpperLeg"],0,0,-held.tilt*.8);
+}
+function cancelGrab() {
+  const moving = st.dragging;
+  drag = null; cloth.active = false; st.dragging = false;
+  held.side = null; held.weight = held.tilt = held.spin = 0;
+  document.body.style.cursor = hit ? "grab" : "default";
+  if (moving) {
+    send({type:"avatar.event",kind:"drop"});
+    if (!home.on && !st.camMode) startFall();
+  }
+}
+addEventListener("blur", cancelGrab);
+addEventListener("pointercancel", cancelGrab);
 let hit = false, drag = null, lastClick = 0;
 const px = new Uint8Array(4);
 const raycaster = new THREE.Raycaster();
@@ -2045,15 +2313,19 @@ function setHit(h) {
 
 addEventListener("mousemove", (e) => {
   if (home.dragIt) { home.room.dragTo(home.dragIt, ndcOf(e), camera); return; }
+  if ((cloth.active || drag) && !(e.buttons & 1)) { cancelGrab(); return; }
+  if (cloth.active) { clothMove(e); return; }
   if (drag) {
-    const dx = e.screenX - drag.x, dy = e.screenY - drag.y;
-    K.moveAvatar?.(dx, dy);
-    drag.moved += Math.abs(dx) + Math.abs(dy);
-    drag.x = e.screenX; drag.y = e.screenY;
-    if (drag.moved > 12 && !st.dragging) {
+    if (!st.dragging && Math.hypot(e.screenX-drag.sx, e.screenY-drag.sy) > 8) {
+      stopWalk();
+      if (phys.mode === "peek") endPeek(true);
+      if (st.perched) { st.perched = false; frame(); }
+      phys.mode = "ground"; phys.vy = 0;
       st.dragging = true; setEmotion("surprised", 2, false);
+      document.body.style.cursor = "grabbing";
       send({ type: "avatar.event", kind: "pickup" });
     }
+    drag.x = e.screenX; drag.y = e.screenY;
     return;
   }
   if (menuEl.classList.contains("show")) return;
@@ -2062,7 +2334,8 @@ addEventListener("mousemove", (e) => {
   if (!h) return;
   activity();
   // поглаживание: курсор над головой ходит туда-сюда
-  if (zoneAt(e.clientX, e.clientY) !== "head" && zoneAt(e.clientX, e.clientY) !== "ears") return;
+  const zone = zoneAt(e.clientX, e.clientY);
+  if (zone !== "head" && zone !== "ears") return;
   const now = performance.now(), dx = e.clientX - pat.lastX;
   pat.lastX = e.clientX;
   if (Math.abs(dx) < 2) return;
@@ -2077,7 +2350,7 @@ addEventListener("mousemove", (e) => {
   if (st.patting && !pat.longSent && now - pat.start > 6000) { pat.longSent = true; send({ type: "avatar.event", kind: "pat_long" }); }
 });
 setInterval(() => { if (st.patting && performance.now() - pat.lastMove > 800) { st.patting = false; setEmotion("shy", 3, false); } }, 200);
-addEventListener("mouseleave", () => { if (!drag && !menuEl.classList.contains("show")) setHit(false); });
+addEventListener("mouseleave", () => { if (!drag && !cloth.active && !menuEl.classList.contains("show")) setHit(false); });
 addEventListener("mousedown", (e) => {
   if (e.button !== 0 || menuEl.contains(e.target)) return;
   hideMenu();
@@ -2091,29 +2364,45 @@ addEventListener("mousedown", (e) => {
   if (game.kind === "seek" && phys.mode === "peek") { seekFound(); return; }
   if (game.kind === "hide") { game.caught = true; sayLine("caught", 900); return; }
   if (home.on && roomPointerDown(e)) return;
-  drag = { x: e.screenX, y: e.screenY, moved: 0, zone: zoneAt(e.clientX, e.clientY) };
-  // схватили мышью — слезает с окна / отпускает край / выходит из-за окна
-  if (phys.mode === "peek") endPeek(true);
-  if (st.perched) { st.perched = false; frame(); }
-  phys.mode = "ground"; phys.vy = 0;
+  if (home.on || st.camMode || !vrm) return;
+  activity(); stopWalk();
+  const hand = pickHand(e);
+  if (!hand && clothStart(e)) return;
+  const ox = e.screenX-e.clientX, oy = e.screenY-e.clientY;
+  drag = { hand, ox,oy, wx:ox,wy:oy,vx:0,vy:0, sentX:ox,sentY:oy,
+    x:e.screenX,y:e.screenY,sx:e.screenX,sy:e.screenY,zone:zoneAt(e.clientX,e.clientY) };
 });
 addEventListener("mouseup", (e) => {
+  if (cloth.active) {
+    cloth.active = false;
+    document.body.style.cursor = hit ? "grab" : "default";
+    if (!cloth.moved) avatarClick("body");
+    return;
+  }
   if (home.dragIt) { roomDrop(); return; }
   if (!drag) return;
   const d = drag;
   drag = null;
   if (st.dragging) {
+    // A very fast drag may finish between two animation frames.
+    if (!d.hand && d.sentX === d.ox && d.sentY === d.oy) {
+      st.win.x = d.ox + d.x - d.sx; st.win.y = d.oy + d.y - d.sy;
+      K.placeAvatar?.(st.win.x,st.win.y);
+    }
     st.dragging = false;
+    document.body.style.cursor = hit ? "grab" : "default";
     send({ type: "avatar.event", kind: "drop" });
     release();
     return;
   }
-  if (d.moved > 6) return;
+  avatarClick(d.zone);
+});
+function avatarClick(zone) {
   const now = performance.now();
   if (now - lastClick < 350) { K.openMain?.(); lastClick = 0; return; }
   lastClick = now;
-  setTimeout(() => { if (lastClick === now) poke(d.zone); }, 360);
-});
+  setTimeout(() => { if (lastClick === now) poke(zone); }, 360);
+}
 function poke(zone) {
   activity();
   if (game.kind === "pokes") { game.count++; say(`${game.count}!`, 0); st.flinchV -= 2; return; }
@@ -2127,6 +2416,17 @@ addEventListener("contextmenu", async (e) => {
   e.preventDefault();
   if (!hit) return;
   const models = await fetch("/api/models").then((r) => r.json()).catch(() => []);
+  const clothing = await fetch("/api/avatar/clothing").then((r) => r.json()).catch(() => ({}));
+  const worn = new Set(clothing.hidden || []);
+  const clothLabel = (p) => {
+    const n = p.material.toLowerCase();
+    if (n.includes("foxtail")) return "Хвост";
+    if (n.includes("catear") || n.includes("foxear")) return "Ушки";
+    if (n.includes("glasses")) return "Очки";
+    if (n.includes("tie")) return "Галстук";
+    if (n.includes("shoes") || n.includes("boots")) return "Обувь";
+    return p.title || p.material;
+  };
   const items = [
     ...(cfg.features?.room || home.on ? [[home.on ? "На рабочий стол" : "Домой (комната)", () => setHome(!home.on)]] : []),
     ...(home.on ? [] : [[st.perched ? "Слезть с окна" : "Сесть на окно", () => setPerch(!st.perched)],
@@ -2138,15 +2438,28 @@ addEventListener("contextmenu", async (e) => {
     ...(halloween() && !st.trickUntil ? [["🎃 Сладость или гадость?", () => sendEv("trick_ask")]] : []),
     ["—"],
     ["Помахать", () => gesture("wave", 2.5)],
-    // праздничная шляпа: на моделях с ушами или пышной причёской сидит по-разному — пусть её можно снять
+    // праздничная шляпа и шарф: на моделях с ушами или пышной причёской сидят по-разному — пусть их можно снять
     ...(holiday() ? [[cfg.fun?.hat === false ? "🎩 Надеть праздничную шляпу" : "🎩 Снять шляпу", () => fetch("/api/config", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fun: { hat: cfg.fun?.hat === false } }) })]] : []),
+    [st.scarf?.visible ? "🧣 Снять шарф" : "🧣 Надеть шарф", () => fetch("/api/config", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fun: { scarf: !st.scarf?.visible, scarf_mode: st.scarf?.visible ? "off" : "on" } }) })],
+    ...(cfg.fun?.scarf === false || cfg.fun?.scarf_mode === "on" ? [["🧣 Шарф по погоде", () => fetch("/api/config", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fun: { scarf: true, scarf_mode: "auto" } }) })]] : []),
     [cfg.behavior?.mute_until * 1000 > Date.now() ? "Можно говорить" : "Помолчи час", () => fetch("/api/chatter/mute", { method: "POST",
       headers: { "Content-Type": "application/json" }, body: JSON.stringify({ minutes: cfg.behavior?.mute_until * 1000 > Date.now() ? 0 : 60 }) })
       .then(() => say(line(cfg.behavior?.mute_until * 1000 > Date.now() ? "mute_off" : "mute_on"), 2500))],
     ["Поклониться", () => gesture("bow", 1.8)],
     [st.sleeping ? "Разбудить" : "Уложить спать", () => { if (st.sleeping) activity(); else if (home.on && home.room.spot("bed")) roomWalkTo({ name: "bed", sleep: true, ...home.room.spot("bed") });
       else st.lastActivity = performance.now() - SLEEP_AFTER - 1; }],
+    ...(clothing.parts?.some((p) => p.removable) ? [["—"], ...clothing.parts.filter((p,i,all) => p.removable && (!["shoes","socks"].includes(p.kind) || i === all.findIndex(x=>x.kind===p.kind))).map((p) => [
+      `${worn.has(p.material) ? "  " : "✓ "}${clothLabel(p)}`,
+      () => fetch("/api/avatar/clothing", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: clothing.model, part: p.material, wear: worn.has(p.material) }) }).then(async (r) => {
+          const res = await r.json();
+          if (res.error) say(res.error, 4000);
+        })])] : []),
     ...(models.length > 1 ? [["—"], ...models.map((m) => [`${m.name === modelKey ? "✓ " : "  "}${m.title || m.name}`,
       () => fetch("/api/avatar/model", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: m.name }) })])] : []),
     ["—"],
@@ -2157,8 +2470,9 @@ addEventListener("contextmenu", async (e) => {
     ? `<div class="food" title="Угостить">${Object.keys(FOOD_KIND).map((f) => `<span data-food="${f}">${f}</span>`).join("")}</div>`
     : `<div data-i="${i}">${t}</div>`)).join("");
   menuEl.style.left = Math.min(e.clientX, W - 190) + "px";
-  menuEl.style.top = Math.min(e.clientY, H - menuEl.childElementCount * 30 - 10) + "px";
+  menuEl.style.top = "6px";                       // сначала показать, чтобы узнать настоящую высоту
   menuEl.classList.add("show");
+  menuEl.style.top = Math.max(6, Math.min(e.clientY, H - menuEl.offsetHeight - 10)) + "px";
   K.avatarHit?.(true);
   menuEl.onclick = (ev) => {
     const food = ev.target.dataset.food;
@@ -2235,6 +2549,7 @@ async function release() {
     if (cx !== centerX()) { st.win.x = Math.round(cx - W / 2); K.placeAvatar?.(st.win.x, st.win.y); }
   }
   const wins = (await refreshWins(true)) || [];
+  if (drag || st.dragging || home.on) return;
   const cx = centerX(), hands = st.win.y + handsPx();
   const i = wins.findIndex((o, k) => !o.maximized && o.y > hands - 40 && o.y < hands + 110 && cx > o.x + 30 && cx < o.x + o.w - 30 && edgeVisible(k, cx, o.y - 3));
   if (i >= 0) return startHang(wins[i]);
@@ -2406,7 +2721,7 @@ async function endPeek(found = false, quiet = false) {
   phys.mode = "ground";
   await K.behind?.(0);
   if (found && !quiet) { setEmotion("surprised", 2, false); sayLine("peek_found", 2500); }
-  if (clips.walk?.length) startWalk(st.win.x - phys.side * rnd(160, 260));
+  if (!st.dragging && !drag && clips.walk?.length) startWalk(st.win.x - phys.side * rnd(160, 260));
 }
 async function peekTick(t) {
   const seek = game.kind === "seek";               // в игре «прятки» итог считает плагин, а не просто «нашли»
@@ -2422,7 +2737,7 @@ async function peekTick(t) {
 }
 
 function physTick(dt, t) {
-  if (home.on || !vrm || st.dragging || drag) return;
+  if (home.on || !vrm || st.dragging || drag || cloth.active) return;
   if (phys.mode === "fall") {
     phys.vy = Math.min(VMAX, phys.vy + G * dt);
     const g0 = phys.y + groundPx(), dy = phys.vy * dt;
@@ -2496,7 +2811,8 @@ async function watchTick(t) {
     if (w) {
       const m = await media();
       const playing = !!m?.playing;
-      const gone = w.mode === "perch" ? (!st.perched || phys.hwnd !== w.hwnd) : (phys.mode !== "ground" || st.dragging);
+      const gone = (w.mode === "perch" ? (!st.perched || phys.hwnd !== w.hwnd) : (phys.mode !== "ground" || st.dragging)) ||
+        !videoWin((await refreshWins(true)) || [], m, w.hwnd);   // окно закрыли, свернули, унесли на другой экран
       if (playing) w.pausedAt = 0; else w.pausedAt ||= t;
       st.watchPaused = !playing;
       if (gone || (w.pausedAt && t - w.pausedAt > 60) || t - w.since > 20 * 60) stopWatching(!gone);
@@ -2506,17 +2822,30 @@ async function watchTick(t) {
     if (st.perched || phys.mode !== "ground" || st.pastime || ptBusy() || st.sleeping || (!asked && Math.random() > 0.4)) return;
     const m = await media();
     if (!m?.playing) return;
-    const wins = (await refreshWins(true)) || [];
-    const v = wins.find((o) => VIDEO_RE.test(o.title || "") && o.w > 480 && o.h > 300);
+    const v = videoWin((await refreshWins(true)) || [], m);
     if (!v) return;
     if (!v.maximized && st.work && v.y > st.work.y + 40) {
       poof(); perchOn(v);
       st.watching = { mode: "perch", hwnd: v.hwnd, since: t, pausedAt: 0 };
     } else {
-      st.watching = { mode: "tv", since: t, pausedAt: 0 };
+      st.watching = { mode: "tv", hwnd: v.hwnd, since: t, pausedAt: 0 };
     }
     setEmotion("happy", 2, false);
   } finally { st.watchBusy = false; }
+}
+// Окно с видео на её экране. Раньше брали любое окно с «YouTube» в заголовке на любом экране — и она
+// поворачивалась «к видео», когда вы смотрели его на другом мониторе или в том окне ничего не играло.
+function videoWin(wins, m, hwnd) {
+  const wa = st.work;
+  if (!wa) return null;
+  const said = [m?.title, m?.artist].map((s) => (s || "").trim().toLowerCase().slice(0, 30)).filter(Boolean);
+  return wins.find((o) => {
+    if (hwnd && o.hwnd !== hwnd) return false;
+    const cx = o.x + o.w / 2, cy = o.y + o.h / 2, title = (o.title || "").toLowerCase();
+    return VIDEO_RE.test(title) && o.w > 480 && o.h > 300 &&
+      cx >= wa.x && cx < wa.x + wa.width && cy >= wa.y && cy < wa.y + wa.height &&
+      (!said.length || said.some((s) => title.includes(s)));    // играет именно в этом окне, а не музыка в другом
+  }) || null;
 }
 function stopWatching(stretch = true) {
   st.watching = null; st.watchPaused = false; st.watchYaw = 0;
@@ -2546,7 +2875,6 @@ async function demo() {
     ["Сердится: «кыш-кыш»", () => { setEmotion("angry", 4, false); gesture("angry", 3); }, () => clipLen("angry")],
     ["Грусть", () => { setEmotion("sad", 4, false); gesture("sad", 3); }, () => clipLen("sad")],
     ["Радость", () => { setEmotion("happy", 4, false); gesture("happy", 3); }, () => clipLen("happy")],
-    ["Приветствие двумя руками", () => gesture("greet", 3), () => clipLen("greet")],
     ["Подзывает", () => gesture("call", 3), () => clipLen("call")],
     ["Гладят по голове", () => { st.patting = true; pat.lastMove = performance.now() + 4000; }, () => 4],
     ["Голова кружится", () => { st.patting = false; dz.acc = 100; dz.cool = 0; }, () => 4],
@@ -2977,61 +3305,12 @@ function halloween() {
 }
 
 // шляпа ведьмы на время Хэллоуина — между ушами, чуть набекрень
-// Верх головы — по факту: луч сверху вниз по центру головы до причёски. Раньше шляпа ставилась на 11 % роста над
-// костью головы — у моделей с большой головой или пышной причёской проваливалась в волосы, у маленьких висела.
-function headTop(fallbackDy) {
-  const fb = headPos(fallbackDy);
-  if (!vrm) return fb;
-  vrm.scene.updateMatrixWorld(true);
-  const hb = new THREE.Vector3();
-  vrm.humanoid.getRawBoneNode("head").getWorldPosition(hb);
-  const rc = new THREE.Raycaster(new THREE.Vector3(hb.x, hb.y + modelH * 0.6, hb.z), new THREE.Vector3(0, -1, 0), 0, modelH * 0.7);
-  const meshes = [];
-  vrm.scene.traverse((o) => { if (o.isMesh && o.visible) meshes.push(o); });
-  const hit = rc.intersectObjects(meshes, false).find((x) => x.point.y > hb.y && x.point.y < hb.y + modelH * 0.3);
-  return hit ? new THREE.Vector3(hit.point.x, hit.point.y - modelH * 0.012, fb.z) : fb;   // чуть утопить в волосы
-}
 function makeHat(kind = "witch") {
-  if (st.hat) { st.hat.parent?.remove(st.hat); st.hat = null; }
+  disposeSeasonal(st.hat);
   st.hatVrm = vrm; st.hatKind = kind;
-  const h = modelH, g = new THREE.Group();
-  if (kind !== "witch") {                     // колпак Санты или праздничный — конус с помпоном
-    const santa = kind === "santa";
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(h * 0.045, h * 0.11, 24, 4),
-      new THREE.MeshStandardMaterial({ color: santa ? 0xd8262f : 0xff7eb6, roughness: 0.8 }));
-    cone.position.y = h * 0.055; cone.rotation.z = santa ? -0.25 : 0;
-    const pom = new THREE.Mesh(new THREE.SphereGeometry(h * 0.012, 16, 12),
-      new THREE.MeshStandardMaterial({ color: santa ? 0xffffff : 0xffe14d, roughness: 1 }));
-    pom.position.set(santa ? h * 0.026 : 0, h * 0.11, 0);
-    g.add(cone, pom);
-    if (santa) {
-      const trim = new THREE.Mesh(new THREE.TorusGeometry(h * 0.045, h * 0.009, 10, 28), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }));
-      trim.rotation.x = Math.PI / 2; g.add(trim);
-    } else {
-      for (let i = 0; i < 3; i++) {             // полоски на колпаке
-        const band = new THREE.Mesh(new THREE.CylinderGeometry(h * (0.036 - i * 0.012), h * (0.04 - i * 0.012), h * 0.008, 20, 1, true),
-          new THREE.MeshStandardMaterial({ color: [0x7ad7ff, 0xffe14d, 0x9cff8a][i], roughness: 0.7, side: THREE.DoubleSide }));
-        band.position.y = h * (0.018 + i * 0.03); g.add(band);
-      }
-    }
-    const head = vrm.humanoid.getRawBoneNode("head"), top = headTop(0.1);
-    attach(g, head, vec(top.x, top.y, top.z - h * 0.04), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.25, 0, santa ? 0.18 : -0.12)));
-    st.hat = g;
-    return;
-  }
-  const black = new THREE.MeshStandardMaterial({ color: 0x2a1d3d, roughness: 0.85 });
-  const band = new THREE.MeshStandardMaterial({ color: 0xf08a24, roughness: 0.6 });
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.085, h * 0.088, h * 0.005, 32), black);
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(h * 0.04, h * 0.12, 24, 4), black);
-  cone.position.y = h * 0.06;
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(h * 0.014, h * 0.05, 12), black);
-  tip.position.set(h * 0.016, h * 0.125, 0); tip.rotation.z = -0.9;
-  const ring = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.0405, h * 0.042, h * 0.014, 24, 1, true), band);
-  ring.position.y = h * 0.011;
-  g.add(brim, cone, tip, ring);
-  const head = vrm.humanoid.getRawBoneNode("head");
-  const top = headTop(0.11);
-  attach(g, head, vec(top.x, top.y, top.z - h * 0.045), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.3, 0, 0.16)));
+  const h = modelH, g = seasonal(THREE, kind, h);
+  const fit = fitHat(THREE, g, kind, h, restPose.crown);
+  attachRest(g, "head", fit.offset, fit.rotation);
   st.hat = g;
 }
 function funTick(t) {
@@ -3102,18 +3381,22 @@ function feed(food) {
 
 // ---- мячик и подушка ----
 function throwThing(kind = "ball") {
-  if (!vrm || st.throwing || game.kind) return;
+  if (!vrm || st.throwing || game.kind || home.on || phys.mode !== "ground") return;   // не бросаем в пустоту, когда она не на столе
   activity();
   st.throwing = true;
-  const head = headPos(0.0), hands = headPos(-0.24), side = Math.random() < 0.5 ? -1 : 1;
+  const head = headPos(0.0), side = Math.random() < 0.5 ? -1 : 1;
+  const hand = side < 0 ? "left" : "right";             // ловит ладонь той стороны, откуда прилетело
   const start = vec(head.x + side * modelH * 0.7, head.y - modelH * 0.2, head.z + 0.15);
   const r = Math.random();
   const out = kind === "pillow" ? (r < 0.5 ? "catch" : "bonk") : r < 0.45 ? "catch" : r < 0.75 ? "dodge" : "bonk";
   const tex = kind === "pillow" ? "pillow" : emojiTex("🏐"), dur = 0.55;
-  const end = out === "catch" ? hands : out === "bonk" ? head : vec(head.x - side * modelH * 0.8, head.y - modelH * 0.1, head.z + 0.15);
+  const end = out === "catch" ? palm(hand) : out === "bonk" ? head : vec(head.x - side * modelH * 0.8, head.y - modelH * 0.1, head.z + 0.15);
   if (out === "dodge") setTimeout(() => { st.flinchV -= 6; setEmotion("happy", 2.5, false); }, dur * 400);
   particle({ tex, pos: start, life: out === "catch" ? 2.6 : 2.2, size: kind === "pillow" ? 0.11 : 0.06, fade: 0.1, upd: (f, dt) => {
     if (!f.stage) {
+      // цель живая: за полёт она поворачивается, иначе мяч летел в точку, где голова была при броске
+      if (out === "catch") end.copy(palm(hand));
+      else if (out === "bonk") end.copy(headPos(0.0));
       const k = Math.min(1, f.life / (out === "dodge" ? dur * 1.6 : dur));
       f.obj.position.lerpVectors(start, end, k);
       f.obj.position.y += Math.sin(Math.PI * k) * modelH * 0.12;
@@ -3124,7 +3407,7 @@ function throwThing(kind = "ball") {
         sendEv(`throw_${kind}_${out}`);
         if (out === "bonk") {
           for (let i = 0; i < 6; i++) particle({ tex: "star", pos: headPos(0.08), vel: vec(rnd(-0.2, 0.2), rnd(0.1, 0.3)), gravity: 0.6, life: 1, size: 0.025, spin: 3 });
-          if (kind === "pillow") for (let i = 0; i < 8; i++) particle({ tex: "puff", pos: head.clone(), vel: vec(rnd(-0.3, 0.3), rnd(0, 0.3)), drag: 2, life: 0.9, size: 0.04 });
+          if (kind === "pillow") for (let i = 0; i < 8; i++) particle({ tex: "puff", pos: headPos(0.0), vel: vec(rnd(-0.3, 0.3), rnd(0, 0.3)), drag: 2, life: 0.9, size: 0.04 });
           st.flinchV -= 7; setEmotion("angry", 3); gesture("angry", 2);
           f.v.set(side * 0.5 * modelH, 0.5 * modelH, 0);
         } else if (out === "dodge") f.v.set(-side * 1.2 * modelH, 0, 0);
@@ -3199,7 +3482,7 @@ function trickPrank() {
 // отладка в консоли: __gesture("bow")
 window.__gesture = (n, s = 4) => gesture(n, s);
 window.__st = st;
-window.__k = { seat, applyTints, setEmotion, setGameMode, toGround, ride, perchOn, clock, startle, phys, frame, home, setHome, roomTick, roomWalkTo, planPath, get vrm() { return vrm; }, get mixer() { return mixer; }, get cfg() { return cfg; }, B, clips, st, THREE, camera, renderer, scene, lights: { keyLight, fillLight, backLight },
+window.__k = { seat, cloth, clothAt, clothStart, applyClothing, applyTints, setEmotion, setGameMode, toGround, ride, perchOn, clock, startle, phys, frame, home, setHome, roomTick, roomWalkTo, planPath, get hit() { return hit; }, get vrm() { return vrm; }, get mixer() { return mixer; }, get cfg() { return cfg; }, B, clips, st, THREE, camera, renderer, scene, lights: { keyLight, fillLight, backLight },
   fx: { sneeze, poof, particle, headPos, dz, pat }, demo, life, startWalk,
   fun: { feed, throwThing, seekGame, trickStart, halloween, makeHat }, pastime: startPastime, endPastime };
 

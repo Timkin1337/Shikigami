@@ -1,0 +1,46 @@
+{
+  "version": "0.9.3",
+  "title": "Что нового в 0.9.3",
+  "items": [
+    "В мастере можно добавить свою VRM, получить и проверить ключ NVIDIA или найти модель на своём ПК.",
+    "С 20 декабря по 7 января на главной появляется зимняя деревня. Измените огни, нарядите ёлку и настройте снег. В гардеробе можно рассмотреть сезонные вещи.",
+    "В мини-играх появились «Найди пару» и викторина с пояснениями. Играйте без подключения или задайте своему ИИ тему и сложность.",
+    "Silero проверяет файлы, пробует зеркало и резервный источник PyTorch.",
+    "В «Авторах» появились три письма Timkin, благодарности участникам и ссылка на исходный код.",
+    "Потяните персонажа за кисть или перенесите за корпус. На совместимых моделях можно потянуть за край ткани.",
+    "При перетаскивании кисть огибает корпус. Обновлены свет, зимний шарф, зонт, веер и праздничные шляпы.",
+    "Аксессуары переключаются в гардеробе. В настройках NVIDIA можно закрепить модель или выбрать приоритет автоподбора.",
+    "Ctrl+K открывает поиск по настройкам. Ctrl+S сохраняет изменения. При выходе можно сохранить правки, отменить их или остаться.",
+    "Аватар корректирует положение рук, если они пересекают тело. Эту функцию можно отключить в настройках аватара.",
+    "«Сообщить о проблеме» — один блок в «Помощи»: комментарий по желанию, логи собираются заранее и показываются перед отправкой. Уходят только по вашему нажатию.",
+    "Плагины собраны по группам: игры в чате и голосом, настольные и мини-игры, развлечения и интеграции с играми.",
+    "Меню аватара больше не обрезается сверху, а уведомления не закрывают кнопки окна.",
+    "Мастер первого запуска стал плотнее: сквозь поля больше не просвечивает главная.",
+    "Кнопки, вкладки и поля используют шрифт выбранной темы; чат на широком окне читается удобнее.",
+    "Отчёт об ошибке доходит до разработчика через Cloudflare, а боковая кнопка мыши для голоса снова работает независимо от микрофона.",
+    "«Мозг» можно подключить у разных провайдеров, а модели — хранить в своей папке, не занимая диск C.",
+    "В разделе «ИИ и модели» можно выбрать модель из каталога провайдера. Автоподбор сохраняет ваш ручной выбор."
+  ],
+  "en": {
+    "title": "What's new in 0.9.3",
+    "items": [
+      "Add your own VRM, get and test a NVIDIA key or find a local model in the setup wizard.",
+      "A winter village comes to Home from December 20 through January 7. Adjust the lights, tree and snowfall. Preview seasonal items in Wardrobe.",
+      "Match pairs or try the quiz with explanations. Play offline in Russian or choose a topic and difficulty for your AI.",
+      "Silero verifies downloads and has alternative sources for the voice and PyTorch.",
+      "Credits now includes three letters from Timkin, acknowledgments, and a link to the source code.",
+      "Drag the avatar by the wrist or body. On supported models you can also pull the edge of the fabric.",
+      "Switch accessories in Wardrobe and choose manual or automatic NVIDIA model selection.",
+      "Use Ctrl+K to search settings and Ctrl+S to save. When leaving, you can save, discard or stay.",
+      "The avatar adjusts its arms to reduce clipping through the body. You can turn this off in avatar settings.",
+      "\"Report a problem\" is now one block in Help: the comment is optional, logs are collected in advance and shown before sending. Nothing leaves your PC until you press Send.",
+      "Plugins are grouped: chat and voice games, board and mini-games, entertainment, and game integrations.",
+      "The avatar menu no longer gets cut off at the top, and notifications no longer cover the window buttons.",
+      "The first-run wizard is more solid: the home screen no longer shows through its fields.",
+      "Buttons, tabs and fields use the selected theme font; the chat is easier to read in wide windows.",
+      "Bug reports now reach the developer through Cloudflare, and the side mouse button for voice works independently of the microphone again.",
+      "You can connect an AI provider of your choice and keep models in your own folder instead of filling drive C.",
+      "Choose a model from your provider’s catalog in Settings → AI & models. Automatic selection respects your manual choice."
+    ]
+  }
+}

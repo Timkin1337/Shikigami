@@ -11,7 +11,7 @@ from ..config import config, DATA
 
 AUDIO = DATA / "audio"
 AUDIO.mkdir(exist_ok=True)
-state = {"listener": None, "tts": None, "speaking": False}
+state = {"listener": None, "tts": None, "speaking": False, "gen": 0, "clip_end": 0.0, "synth": None}   # gen растёт на «стоп всё»
 _ended = {}
 _speak_lock = asyncio.Lock()
 
@@ -38,6 +38,24 @@ def speech_ended(sid):
         f.set_result(True)
 
 
+def hush():
+    """«Стоп всё»: текущая фраза больше не ждёт конца, очередь и следующие куски не звучат.
+    Возвращает, сколько секунд ещё играет уже отправленный в окно звук (его глушит окно)."""
+    import time as _t
+    state["gen"] += 1
+    if state["synth"] and not state["synth"].done():
+        state["synth"].cancel()                  # недоделанный синтез держал бы замок речи до 90 с
+    for f in list(_ended.values()):
+        if not f.done():
+            f.set_result(True)
+    try:
+        import sounddevice as sd
+        sd.stop()
+    except Exception:
+        pass
+    return max(0.0, state["clip_end"] - _t.monotonic())
+
+
 def busy():
     """Говорит или уже ждёт очереди — для реплик, которым важно прозвучать сразу или никогда."""
     return state["speaking"] or _speak_lock.locked()
@@ -48,6 +66,7 @@ async def speak(text, emotion="neutral", resume=None, cfg=None, fresh_for=None):
     fresh_for — сколько секунд реплика актуальна: «Сзади крипер!», дождавшееся конца длинного ответа, — уже враньё."""
     import time as _t
     t0 = _t.monotonic()
+    gen = state["gen"]
     from ..persona import clean
     text = clean(text)              # без ремарок в звёздочках и заиканий «Н-не» — и в облачке, и в голосе
     import sys as _sys
@@ -57,7 +76,7 @@ async def speak(text, emotion="neutral", resume=None, cfg=None, fresh_for=None):
     if not text or not text.strip():
         return
     async with _speak_lock:
-        if fresh_for is not None and _t.monotonic() - t0 > fresh_for:
+        if (fresh_for is not None and _t.monotonic() - t0 > fresh_for) or gen != state["gen"]:
             return
         from ..server import client_roles
         cfg = {**config["voice"], **(cfg or {})}
@@ -73,7 +92,7 @@ async def speak(text, emotion="neutral", resume=None, cfg=None, fresh_for=None):
         def synth(chunk):
             return asyncio.to_thread(_tts().synth, chunk, cfg["tts_speaker"], cfg["tts_pitch"], cfg["tts_rate"],
                                      cfg.get("tts_engine"), cfg.get("edge_voice"), emotion, es)
-        nxt = asyncio.create_task(synth(parts[0]))
+        nxt = state["synth"] = asyncio.create_task(synth(parts[0]))
         roles = client_roles()
         player = "avatar" if "avatar" in roles else "main" if "main" in roles else "core"
         lst = state["listener"]
@@ -85,14 +104,21 @@ async def speak(text, emotion="neutral", resume=None, cfg=None, fresh_for=None):
             for i in range(len(parts)):
                 try:
                     audio, SR = await nxt
+                except asyncio.CancelledError:
+                    if gen != state["gen"]:      # hush() отменил синтез — замок не держим, пока он доделывается
+                        return
+                    raise
                 except Exception as e:
                     bus.emit("voice.state", state="error", text=f"синтез речи: {e}")
                     bus.emit("speech", text=text, url=None, emotion=emotion)
                     return
+                if gen != state["gen"]:          # нажали «стоп всё», пока готовилась фраза
+                    return
                 if i + 1 < len(parts):
-                    nxt = asyncio.create_task(synth(parts[i + 1]))
+                    nxt = state["synth"] = asyncio.create_task(synth(parts[i + 1]))
                 await _play(audio, SR, text, emotion, player)
         finally:
+            nxt.cancel()                         # уже готовая — no-op; недоделанная после «стоп всё» не нужна
             state["speaking"] = False
             await asyncio.sleep(0.25)  # хвост эха из колонок
             if lst:
@@ -124,6 +150,8 @@ async def _play(audio, SR, text, emotion, player):
     await asyncio.to_thread(save_wav, path, audio, SR)
     _cleanup()
     dur = len(audio) / SR
+    import time as _t
+    state["clip_end"] = _t.monotonic() + dur
     if player == "core":
         await asyncio.to_thread(_play_local, audio, SR)
         return
@@ -155,6 +183,8 @@ def _cleanup(keep=30):
 
 async def start():
     """Запустить микрофон. Ошибки не роняют ядро: без микрофона {name} просто не слышит."""
+    from . import hotkey
+    hotkey.start()                                # не зависит от микрофона: иначе и боковую кнопку не переназначить
     loop = asyncio.get_running_loop()
     from .listener import Listener
     from ..agent import handle_user
@@ -168,8 +198,6 @@ async def start():
         await asyncio.to_thread(lst.start)
         state["listener"] = lst
         bus.emit("voice.state", state="idle")
-        from . import hotkey
-        hotkey.start()                                # своя кнопка голоса (клавиша или кнопка мыши)
     except ImportError as e:
         print("распознавание речи не установлено:", e, flush=True)
         bus.emit("voice.state", state="error", text="распознавание речи не установлено — вкладка «Модули»")

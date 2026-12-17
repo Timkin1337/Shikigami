@@ -1,6 +1,7 @@
 """Веб-сервер ядра: интерфейс, WebSocket событий, REST для виджетов и настроек."""
 import asyncio
 import json
+import re
 import time
 from pathlib import Path
 
@@ -20,7 +21,7 @@ _clients = {}  # ws → роль окна (main | avatar | plugin)
 
 
 def client_roles():
-    return set(_clients.values())
+    return {role for ws, role in _clients.items() if not ws.closed}   # закрытый сокет — не собеседник
 
 
 def j(data, status=200):
@@ -44,6 +45,7 @@ async def ws_handler(request):
     ws = web.WebSocketResponse(heartbeat=20, max_msg_size=8 * 2**20)
     await ws.prepare(request)
     q = bus.subscribe()
+    pusher = None
 
     async def pump():
         while True:
@@ -53,13 +55,15 @@ async def ws_handler(request):
             except Exception:
                 return
 
-    pusher = asyncio.create_task(pump())
-    _clients[ws] = request.query.get("role", "main")
-    await ws.send_str(json.dumps({"type": "hello", "name": config["assistant_name"]}, ensure_ascii=False))
-    from .behavior import game
-    if game["on"] and _clients[ws] == "avatar":     # окно аватара перезапустилось посреди игры — сразу в игровой режим
-        await ws.send_str(json.dumps({"type": "game.mode", "on": True}))
     try:
+        # подписка, задача и роль заводятся внутри try: окно могло закрыться ровно на hello, и тогда
+        # finally раньше не выполнялся — в _clients навсегда оставался мёртвый «avatar», а речь уходила в него
+        pusher = asyncio.create_task(pump())
+        _clients[ws] = request.query.get("role", "main")
+        await ws.send_str(json.dumps({"type": "hello", "name": config["assistant_name"]}, ensure_ascii=False))
+        from .behavior import game
+        if game["on"] and _clients[ws] == "avatar":     # окно аватара перезапустилось посреди игры — сразу в игровой режим
+            await ws.send_str(json.dumps({"type": "game.mode", "on": True}))
         async for m in ws:
             if m.type != WSMsgType.TEXT:
                 continue
@@ -68,7 +72,8 @@ async def ws_handler(request):
             except Exception as e:
                 bus.emit("error", text=f"{type(e).__name__}: {e}")
     finally:
-        pusher.cancel()
+        if pusher:
+            pusher.cancel()
         bus.unsubscribe(q)
         _clients.pop(ws, None)
     return ws
@@ -81,6 +86,10 @@ async def handle(msg):
                                               source=msg.get("source", "ui"), images=msg.get("images") or None))
     elif t == "ui.chat":
         agent.state["current_chat"] = msg.get("chat_id")
+    elif t == "ui.plugin_closed":
+        if msg.get("name"):                    # пустое имя — не «закрыли всё», а битое сообщение
+            from . import plugins
+            plugins.panel_closed(msg["name"])
     elif t == "confirm":
         agent.resolve_confirm(msg["id"], msg.get("ok"))
     elif t == "stop":
@@ -165,6 +174,12 @@ async def widgets(_):
 async def media_action(r):
     from .tools import system
     return j(await system.media(r.match_info["action"]))
+
+
+@routes.post("/api/stop-all")
+async def stop_all(_):
+    """Горячая клавиша «стоп всё» (shell/main.js): ответ, печать, голос. mute — сколько секунд окну глушить звук."""
+    return j({"ok": True, "mute": agent.stop_all()})
 
 
 @routes.post("/api/hotkey")
@@ -345,6 +360,20 @@ async def modules_kit_start(request):
     return web.json_response({"ok": ok}, status=200 if ok else 409)
 
 
+@routes.get("/api/modules/place")
+async def modules_place(request):
+    from . import modules
+    return web.json_response(await asyncio.to_thread(modules.place_info))
+
+
+@routes.post("/api/modules/place")
+async def modules_place_start(request):
+    from . import modules
+    b = await request.json()
+    err = await asyncio.to_thread(modules._place_check, b.get("dir", "")) or modules.start_place(b.get("dir", ""), b.get("kit"))
+    return web.json_response({"ok": not err, "error": err}, status=409 if err else 200)
+
+
 @routes.post("/api/modules/{id}/{action}")
 async def modules_action(request):
     from . import modules
@@ -421,7 +450,10 @@ async def lists_action(r):
 @routes.get("/api/config")
 async def cfg_get(_):
     data = json.loads(json.dumps(config.data))
-    data["_secrets"] = {k: bool(config.secret(k)) for k in ("NVIDIA_API_KEY", "TELEGRAM_BOT_TOKEN")}
+    envs = {"TELEGRAM_BOT_TOKEN", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY", "DEEPSEEK_API_KEY",
+            "MISTRAL_API_KEY", "CUSTOM_API_KEY"} | {p.get("api_key_env") for p in (config.get("llm.providers") or {}).values()}
+    data["_secrets"] = {k: bool(config.secret(k)) for k in envs if k}
+    data["_version"] = _version()                                        # для локального «Что нового?»
     return j(data)
 
 
@@ -429,26 +461,45 @@ async def cfg_get(_):
 async def cfg_set(r):
     patch = await r.json()
     secrets = patch.pop("_secrets", None) or {}
+    if "NVIDIA_API_KEY" in secrets and secrets["NVIDIA_API_KEY"]:
+        from .onboarding import valid_key
+        if not valid_key(secrets["NVIDIA_API_KEY"]):
+            return j({"error": "Проверьте ключ NVIDIA. Он начинается с nvapi-."}, 400)
     # сменили имя, а слово-триггер было старым именем — меняем и его, иначе она перестанет откликаться
     new = (patch.get("assistant_name") or "").strip()
     old = config.get("assistant_name") or ""
     sent_wake = ((patch.get("voice") or {}).get("wake_word") or "").strip().lower()
     if new and new != old and (config.get("voice.wake_word") or "").lower() == old.lower() and sent_wake in ("", old.lower()):
         patch.setdefault("voice", {})["wake_word"] = new.lower()
+    # «по имени» — не литеральное обращение: подставляем имя, иначе она говорила бы «По имени, напоминаю…»
+    addr = (patch.get("address") or "").strip()
+    name_for_addr = (patch.get("user_name") or config.get("user_name") or "").strip()
+    if addr.lower().rstrip(".!…") in {"по имени", "by name"} and name_for_addr:
+        patch["address"] = name_for_addr
+    previous_pick = (config.get("llm.priority"), config.get("llm.auto_model"), config.get("llm.manual_model.nvidia"))
     persona_was = _persona_key()
+    # модель сменили в настройках руками — запоминаем: автоподбор её больше не перекрывает (llm.auto_pick)
+    manual = {}
+    for prov, vals in ((patch.get("llm") or {}).get("providers") or {}).items():
+        if isinstance(vals, dict) and "model" in vals and vals["model"] != config.get(f"llm.providers.{prov}.model"):
+            manual[prov] = True
+    if manual:
+        patch.setdefault("llm", {}).setdefault("manual_model", {}).update(manual)
     config.update(patch)
     if secrets:
         from .config import ENV_PATH
         import os
         lines = ENV_PATH.read_text(encoding="utf-8").splitlines() if ENV_PATH.exists() else []
         for k, v in secrets.items():
-            if not v:
+            if not v or not re.fullmatch(r"[A-Z0-9_]+_(KEY|TOKEN)", k) or "\n" in v or "\r" in v:
                 continue
             lines = [l for l in lines if not l.startswith(k + "=")] + [f"{k}={v}"]
             os.environ[k] = v
         ENV_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
     bus.emit("config.changed")
     from . import lines, llm
+    if previous_pick != (config.get("llm.priority"), config.get("llm.auto_model"), config.get("llm.manual_model.nvidia")):
+        llm._pick["at"] = 0
     if (_persona_key() != persona_was or secrets) and config.get("setup_done", True) and not llm.no_brain() and not lines.ready():
         lines.regenerate()                    # сменили характер, имя, обращение или язык — сразу новый набор фраз
     return j({"ok": True})
@@ -473,33 +524,217 @@ async def persona_improve(r):
 @routes.post("/api/logs/open")
 async def logs_open(_):
     import os
-    os.startfile(str(DATA))
+    from .config import LOGS
+    os.startfile(str(LOGS))
     return j({"ok": True})
 
 
-@routes.get("/api/logs/report")
-async def logs_report(_):
-    """Отчёт для ручной отправки: версия Windows и хвосты логов. Ключи вычищаются на всякий случай."""
-    import platform
+def _mask(text):
+    """Вычистить из отчёта личное: реплики человека, ключи, токены, имя пользователя Windows и в программе."""
+    import getpass
     import re
-    parts = [f"Windows {platform.version()} · Python {platform.python_version()}"]
-    for name in ("crash.log", "core.log", "shell.log"):
-        p = DATA / name
-        if p.exists():
-            tail = p.read_text(encoding="utf-8", errors="replace").splitlines()[-120:]
-            parts.append(f"===== {name} =====\n" + "\n".join(tail))
-    text = "\n\n".join(parts)
     # реплики человека в логе (голосом, из Telegram, «отбой … : текст») — его личное, в отчёт не идут
     text = re.sub(r"(?m)^(.*?(🎙|отбой|имя слышала|Telegram:.*?«|команда «)).*$", r"\1 [текст скрыт]", text)
     text = re.sub(r"(nvapi-|bot)?[A-Za-z0-9_\-]{30,}", "[скрыто]", text)        # ключи и токены
     text = re.sub(r"\d{6,}:[A-Za-z0-9_\-]{20,}", "[скрыто]", text)                # токен Telegram
-    return j({"text": text})
+    text = re.sub(r"(?i)([\\/])(Users|home)([\\/])[^\\/\s\"'<>:|]+", r"\1\2\3<user>", text)   # C:\Users\Имя\…
+    text = re.sub(r"[\w.+-]+@[\w-]+(\.[\w-]+)+", "<e-mail>", text)
+    text = re.sub(r"(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", "<id>", text)   # MachineGuid и т. п.
+    for uid in config.get("telegram.allowed_ids") or []:                      # chat id хозяина бота
+        text = re.sub(rf"(?<!\d){int(uid)}(?!\d)", "<chat id>", text)
+    for w in {getpass.getuser(), Path.home().name, (config.get("user_name") or "").strip()}:
+        if len(w) >= 3:                                                          # короткое имя порвёт обычные слова
+            text = re.sub(rf"(?i)(?<!\w){re.escape(w)}(?!\w)", "<user>", text)
+    return text
+
+
+def _version():
+    v = ROOT / "VERSION"                                      # кладёт build_release.py; в dev его нет
+    return v.read_text(encoding="utf-8").strip() if v.exists() else "dev"
+
+
+def bug_report():
+    """Файлы отчёта об ошибке {имя: текст}, уже без личного. Чатов, памяти, настроек и ключей здесь нет вовсе."""
+    import platform
+    import subprocess
+    import psutil
+    from . import modules
+    try:
+        gpu = subprocess.run(["powershell", "-NoProfile", "-Command",
+                              "(Get-CimInstance Win32_VideoController).Name"], capture_output=True, text=True,
+                             timeout=8, creationflags=subprocess.CREATE_NO_WINDOW).stdout.strip().replace("\n", ", ")
+    except Exception as e:
+        gpu = f"не узнать ({e.__class__.__name__})"
+    disk = psutil.disk_usage(str(ROOT))
+    system = "\n".join([
+        f"Shikigami {_version()}",
+        f"ОС: {platform.platform()} ({platform.version()})",
+        f"Python {platform.python_version()}",
+        f"Процессор: {platform.processor()} · ядер {psutil.cpu_count(logical=False)}/{psutil.cpu_count()}",
+        f"Память: {psutil.virtual_memory().total / 2**30:.1f} ГБ",
+        f"Видеокарта: {gpu}",
+        f"Свободно на диске программы: {disk.free / 2**30:.1f} ГБ",
+        "Модули:", *(f"  {m['id']}: {m['status']}" for m in modules.listing()),
+    ])
+    files = {"system.txt": system}
+    from .config import LOGS
+    for name in REPORT_LOGS:
+        p = LOGS / name
+        if p.exists():
+            lines = p.read_text(encoding="utf-8", errors="replace").splitlines()[-300:]
+            if name == "agent_trace.log":
+                lines = [_trace_line(l) for l in lines]
+            # дата файла: crash.log дописывается годами, а в нём нет времени — без неё старое выглядит свежим
+            files[name] = time.strftime("# файл изменён %Y-%m-%d %H:%M\n", time.localtime(p.stat().st_mtime)) + "\n".join(lines)
+    # Отдельный core.prev.log опубликованный Worker пока не знает и отклонил бы весь архив.
+    # Вкладываем прошлый запуск в обычный core.log: совместимо и с текущим, и со старым приёмником.
+    prev = LOGS / "core.prev.log"
+    if prev.exists():
+        prev_lines = prev.read_text(encoding="utf-8", errors="replace").splitlines()[-150:]
+        prev_text = time.strftime("# предыдущий запуск core.log, файл изменён %Y-%m-%d %H:%M\n",
+                                  time.localtime(prev.stat().st_mtime)) + "\n".join(prev_lines)
+        files["core.log"] = prev_text + ("\n\n===== текущий core.log =====\n" + files["core.log"] if "core.log" in files else "")
+    return {k: _mask(v) for k, v in files.items()}
+
+
+def _trace_line(line):
+    """Строка agent_trace без разговора: что вызывалось, сколько шло и чем кончилось. Тексты, аргументы и ответы — мимо."""
+    try:
+        d = json.loads(line)
+    except ValueError:
+        return "[строка не разобрана]"
+    out = {k: d[k] for k in ("t", "phase", "step", "model", "seconds", "name", "status", "ok") if k in d}
+    if d.get("calls"):
+        out["calls"] = [c.get("name") for c in d["calls"]]
+    if d.get("status") == "error":                                       # текст ошибки — технический, по нему и чинить
+        try:
+            out["error"] = str(json.loads(d.get("result") or "{}").get("error", ""))[:200]
+        except (ValueError, AttributeError):
+            out["error"] = "?"
+    return json.dumps(out, ensure_ascii=False)
+
+
+@routes.get("/api/logs/report")
+async def logs_report(_):
+    """Что уйдёт в отчёт — человек читает это до того, как что-то сохранить или отправить."""
+    files = await asyncio.to_thread(bug_report)
+    return j({"files": files, "text": "\n\n".join(f"===== {k} =====\n{v}" for k, v in files.items())})
+
+
+REPORT_LOGS = ("crash.log", "core.log", "shell.log", "espeech.log", "agent_trace.log")
+REPORT_FILES = {"system.txt", "comment.txt", *REPORT_LOGS}               # то же знают worker.js и receiver.py
+REPORT_COOLDOWN = 600          # антиспам: разработчику — один отчёт в 10 минут (у приёмника свой лимит по IP)
+OWNER_TG = "https://t.me/timkin_died"
+OWNER_MAIL = "timkin.dev@gmail.com"
+
+
+def _report_wait():
+    """Секунд до следующего разрешённого отчёта; 0 — можно. Метка в файле, чтобы перезапуск не сбрасывал паузу."""
+    try:
+        return max(0, int(REPORT_COOLDOWN - (time.time() - float((DATA / "report-last.txt").read_text().strip()))))
+    except Exception:
+        return 0
+
+
+@routes.post("/api/logs/report/send")
+async def logs_report_send(r):
+    """Отчёт ровно в том виде, что человек видел. via: server — один POST на приёмник разработчика;
+    telegram / mail / zip — zip в data/reports, проводник на нём и (кроме zip) чат или письмо, файл человек прикрепит сам."""
+    import io
+    import os
+    import subprocess
+    import urllib.parse
+    import zipfile
+    import aiohttp
+    b = await r.json()
+    # ещё раз маскируем здесь: клиенту на слово не верим, повторная маска ничего не портит
+    files = {k: _mask(v) for k, v in (b.get("files") or {}).items() if k in REPORT_FILES and isinstance(v, str)}
+    if (b.get("comment") or "").strip():
+        files["comment.txt"] = _mask(b["comment"].strip()[:2000])
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for k, v in files.items():
+            # короткие файлы без сжатия: из них Worker берёт подпись к сообщению в Telegram
+            z.writestr(k, v, zipfile.ZIP_STORED if k in ("system.txt", "comment.txt") else zipfile.ZIP_DEFLATED)
+    data, via = buf.getvalue(), b.get("via")
+    if via == "server":
+        wait = _report_wait()
+        if wait:
+            return j({"ok": False, "retry_after": wait,
+                      "error": f"Отчёт уже отправлен. Повторно — через {wait // 60 + 1} мин."}, 429)
+        try:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=40)) as s:
+                # Cloudflare Bot Fight Mode отвечает 1010 на стандартную подпись Python-клиента ещё до Worker.
+                # Явно называем приложение: такой ручной отчёт доходит, маскироваться под браузер не нужно.
+                async with s.post(config.get("report.url"), data=data,
+                                  headers={"Content-Type": "application/zip", "User-Agent": f"Shikigami/{_version()}"}) as resp:
+                    res = await resp.json(content_type=None)
+            if res.get("ok"):
+                (DATA / "report-last.txt").write_text(str(time.time()), encoding="ascii")
+            return j(res, 200 if res.get("ok") else 502)
+        except Exception as e:
+            return j({"ok": False, "error": f"{type(e).__name__}: {e}"}, 502)
+    out = DATA / "reports"
+    out.mkdir(exist_ok=True)
+    path = out / time.strftime("shikigami-report-%Y%m%d-%H%M%S.zip")
+    path.write_bytes(data)
+    subprocess.Popen(["explorer", "/select,", str(path)])
+    if via == "telegram":
+        os.startfile(OWNER_TG)
+    elif via == "mail":
+        os.startfile(f"mailto:{OWNER_MAIL}?" + urllib.parse.urlencode(
+            {"subject": "Shikigami: отчёт об ошибке", "body": f"Файл отчёта приложен: {path.name}\n\nЧто случилось:\n"},
+            quote_via=urllib.parse.quote))
+    return j({"ok": True, "path": path.name})
+
+
+@routes.post("/api/llm/check-nvidia")
+async def check_nvidia(r):
+    from .onboarding import check_nvidia as check
+    body = await r.json()
+    key = body.get("key")
+    if body.get("stored") is True and not key:
+        key = config.secret("NVIDIA_API_KEY")
+    result = await check(key, config.get("llm.providers.nvidia.model"))
+    return j({"ok": result == "ok", "result": result})
 
 
 @routes.post("/api/llm/detect")
 async def llm_detect(_):
     from . import llm
     return j(await llm.detect_local())
+
+
+@routes.get("/api/llm/catalog")
+async def llm_catalog(r):
+    """Кнопка «Обновить список моделей»: живой каталог выбранного провайдера. Для NVIDIA заодно освежаем оценки."""
+    from . import llm, modelrank
+    name = r.query.get("provider", "nvidia")
+    if name not in (config.get("llm.providers") or {}):
+        return j({"ok": False, "error": "неизвестный провайдер"}, 400)
+    if name == "nvidia" and r.query.get("refresh_rank"):
+        try:
+            await modelrank.refresh()
+        except Exception:
+            pass                       # оценки с сайта необязательны: главное — живой каталог
+    return j(await llm.catalog(name))
+
+
+@routes.get("/api/llm/rank")
+async def llm_rank(_):
+    from . import modelrank
+    return j(modelrank.summary())
+
+
+@routes.post("/api/llm/rank/refresh")
+async def llm_rank_refresh(_):
+    """Кнопка «Обновить список моделей»: один GET публичного файла, ничего наружу не отправляем."""
+    from . import modelrank
+    try:
+        await modelrank.refresh()
+    except Exception as e:
+        return j({"ok": False, "error": str(e)}, 502)
+    return j({"ok": True, **modelrank.summary()})
 
 
 @routes.get("/api/tools")
@@ -532,27 +767,44 @@ async def models_list(_):
 
 @routes.post("/api/models")
 async def models_upload(r):
+    from tempfile import NamedTemporaryFile
+    from . import vrm_meta
     reader = await r.multipart()
     names = []
     while (part := await reader.next()) is not None:
         name = Path(part.filename or "").name
         if not name.lower().endswith(".vrm"):
             continue
-        with open(MODELS / name, "wb") as f:
-            while chunk := await part.read_chunk():
-                f.write(chunk)
+        # A truncated upload must not clobber the active model or expose a partial file.
+        tmp = None
+        try:
+            with NamedTemporaryFile(dir=MODELS, suffix=".part", delete=False) as f:
+                tmp = Path(f.name)
+                while chunk := await part.read_chunk():
+                    f.write(chunk)
+            await asyncio.to_thread(vrm_meta.validate, tmp)
+            tmp.replace(MODELS / name)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return j({"error": "Не удалось прочитать VRM. Проверьте файл модели."}, 400)
+        except OSError:
+            return j({"error": "Не удалось записать модель. Проверьте место и доступ к папке."}, 409)
+        finally:
+            if tmp:
+                tmp.unlink(missing_ok=True)
         names.append(name)
     if not names:
         return j({"error": "нужен файл .vrm"}, 400)
-    config.update({"avatar": {"model": names[-1], "enabled": True}})
-    bus.emit("config.changed")
+    if r.query.get("activate") != "0":
+        config.update({"avatar": {"model": names[-1], "enabled": True}})
+        bus.emit("config.changed")
     return j({"ok": True, "name": names[-1], "names": names})
 
 
 @routes.delete("/api/models/{name}")
 async def models_delete(r):
     name = Path(r.match_info["name"]).name
-    if name == config.get("avatar.model"):
+    from .tools.avatar import current_model
+    if name.casefold() == current_model().casefold():
         return j({"error": "это текущая модель — сначала наденьте другую"}, 400)
     (MODELS / name).unlink(missing_ok=True)
     return j({"ok": True})
@@ -566,6 +818,25 @@ async def avatar_model(r):
     config.update({"avatar": {"model": name, "enabled": True}})
     bus.emit("config.changed")
     return j({"ok": True})
+
+
+@routes.get("/api/avatar/clothing")
+async def avatar_clothing(_):
+    from .tools.avatar import clothing_report
+    try:
+        return j(clothing_report())
+    except Exception as e:
+        return j({"error": str(e)}, 500)
+
+
+@routes.post("/api/avatar/clothing")
+async def avatar_clothing_set(r):
+    from .tools.avatar import avatar_outfit, current_model
+    body = await r.json()
+    if body.get("model") and body["model"] != current_model():
+        return j({"error": "Персонаж уже сменился. Откройте гардероб заново."}, 409)
+    result = avatar_outfit(body.get("part"), body.get("wear"))
+    return j(result, 400 if result.get("error") else 200)
 
 
 @routes.post("/api/debug/recording")
@@ -686,7 +957,10 @@ ROOM_KIT = DATA / "room" / "kenney-furniture"
 
 @routes.post("/api/avatar/home")
 async def avatar_home(r):
-    bus.emit("avatar.home", on=bool((await r.json()).get("on", True)))
+    on = bool((await r.json()).get("on", True))
+    if on and not config.get("features.room"):     # как и инструмент avatar_home: комнаты нет в публичной сборке
+        return j({"ok": False, "error": "комната пока в разработке и выключена"}, 403)
+    bus.emit("avatar.home", on=on)
     return j({"ok": True})
 
 

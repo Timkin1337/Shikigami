@@ -1,0 +1,75 @@
+/* Личная страница автора. Обложка сохраняет цвета заката во всех темах. */
+#page-authors {overflow-y:auto; scrollbar-gutter:stable; overscroll-behavior:contain}
+#page-authors.active {display:block}
+.credits-wrap {width:min(1090px,100% - 48px); margin:22px auto 58px}
+.credits-cover {
+  position:relative; isolation:isolate; overflow:hidden; padding:24px 36px;
+  border:1px solid #92563780; border-radius:21px; color:#fff1df;
+  background:radial-gradient(ellipse at 68% 120%,#6a3023,transparent 58%),linear-gradient(112deg,#2c1d19,#19151c 78%);
+}
+.credits-cover::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background:url(./thanks.svg) right bottom / auto 100% no-repeat;
+  mask-image:linear-gradient(to right,transparent 39%,black 64%);
+}
+.credits-eyebrow {color:#ffd39e; font-size:12px; font-weight:600; letter-spacing:1.55px; text-transform:uppercase; display:flex; align-items:center; gap:9px}
+.credits-eyebrow span:first-child {font-size:17px; color:#ffb868}
+.credits-eyebrow b {letter-spacing:.3px; font-size:15px; color:#fff1df; text-transform:none}
+.credits-cover h1 {font:normal clamp(35px,3.8vw,52px)/1.08 Georgia,serif; margin:9px 0; letter-spacing:-1.6px}
+.credits-cover p {font:16px/1.42 var(--font); margin:0 0 15px; color:#ebd5c6}
+.credits-cover a {color:#ffbe72; font-weight:600; font-size:13px}
+.credits-cover a:hover,.credits-open a:hover {text-decoration:underline}
+.credits-thanks,.credits-people,.credits-ai,.credits-thanks h2 {display:flex; align-items:center; gap:11px; flex-wrap:wrap}
+.credits-thanks {margin:0 0 25px; padding:18px 4px; gap:22px; border-bottom:1px solid var(--border)}
+.credits-thanks h2 {margin:0; font:600 15px var(--font); letter-spacing:0; gap:7px}
+.credits-thanks h2 span {font:23px/1 Georgia,serif; color:var(--accent)}
+.credits-people {list-style:none; margin:0; padding:0; font-weight:550; gap:0}
+.credits-people li+li::before {content:"·"; margin:0 11px; color:var(--accent)}
+.credits-ai {margin-left:auto; gap:8px; font-size:14px}
+.credits-ai span:first-child {color:var(--muted); font-size:13px; margin-right:4px}
+.credits-ai span:nth-of-type(2) {color:var(--accent)}
+.credits-book {display:grid; grid-template-columns:clamp(245px,24vw,298px) minmax(0,1fr); align-items:start; gap:clamp(22px,3.6vw,54px)}
+.credits-index {position:sticky; top:20px; padding-top:5px}
+.credits-index h2 {font:600 12px var(--font); letter-spacing:1.6px; color:var(--muted); text-transform:uppercase; margin:0 0 13px 15px}
+.credits-book button {font:500 15px/1.4 var(--font); cursor:pointer; color:var(--text); text-align:left; background:none; border:none}
+.credits-index button {display:flex; gap:13px; align-items:center; border-radius:13px; width:100%; padding:13px 15px; margin-bottom:4px}
+.credits-index svg {flex:none; width:20px; height:20px; stroke:currentColor; stroke-width:1.55; stroke-linejoin:round; color:var(--muted); fill:none}
+.credits-index button:hover {background:var(--glass)}
+.credits-index [aria-current] {background:color-mix(in srgb,var(--accent) 12%,transparent); color:var(--accent)}
+.credits-index [aria-current] svg {color:inherit}
+.credits-open {margin:20px 14px; padding-top:18px; border-top:1px solid var(--border); font-size:13px; line-height:1.55}
+.credits-open p {color:var(--muted); margin:6px 0 12px}
+.credits-open a {display:inline-block; margin:0 10px 6px 0; color:var(--accent); font-size:12px}
+.credits-letters {min-width:0; max-width:714px}
+.credits-letters article {scroll-margin-top:24px; padding-right:10px; overflow-wrap:anywhere; user-select:text}
+.letter-rule {color:var(--accent); display:flex; align-items:center; gap:12px; font:italic 16px Georgia,serif}
+.letter-rule span {height:1px; background:var(--border); flex:1}
+.credits-letters h2 {margin:10px 0 16px; font:normal clamp(29px,3vw,39px)/1.16 Georgia,serif; letter-spacing:-.7px; outline:none}
+.credits-letters p {font:16px/1.72 var(--font); color:color-mix(in srgb,var(--text) 93%,var(--muted)); margin:0 0 1.15em}
+.credits-letters .letter-lead,.credits-letters .letter-end {font:italic 20px/1.55 Georgia,serif; color:color-mix(in srgb,var(--text) 68%,var(--accent))}
+.credits-letters .letter-names {font-weight:600; color:var(--accent)}
+.credits-letters footer {display:flex; justify-content:flex-end; padding-top:12px; border-top:1px solid var(--border)}
+.credits-letters footer button {color:var(--accent); padding:10px 0}
+.credits-letters footer button:hover {text-decoration:underline}
+@media (max-width:1220px) {
+  .in-shell .topbar .tab {padding-inline:7px; font-size:13px}
+  .in-shell .topbar .tabs {gap:3px}
+}
+@media (max-width:1010px) {
+  .in-shell .topbar .tab {padding-inline:5px}
+  .in-shell .topbar .status-pill {padding:8px}
+  .credits-thanks {gap:12px; justify-content:center}
+  .credits-ai {margin-left:0}
+  .credits-wrap {width:calc(100% - 34px)}
+  .credits-cover {padding:24px}
+}
+@media (max-width:800px) {
+  .credits-book {display:block}
+  .credits-index {position:static; display:flex; flex-wrap:wrap; margin-bottom:16px}
+  .credits-index button {width:auto; flex:1 1 144px; font-size:13px; padding:9px; gap:7px}
+  .credits-index h2,.credits-open {width:100%}
+  .credits-open {margin:5px 0; padding:8px}
+  .credits-open p {margin:2px 0}
+  .credits-cover::before {opacity:.55; right:-72px}
+  .credits-thanks {font-size:13px}
+}

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Четыре в ряд с {name}</title>
+<style>
+  :root { --bg: #0e0b09; --glass: rgba(255,240,225,.06); --line: rgba(255,200,150,.16); --text: #f3e9df;
+    --muted: #b3a294; --accent: #f0a03c; --her: #ff8fb1; --me: #8fd3ff; --font: "Segoe UI Variable","Segoe UI",system-ui; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--font);
+    display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px; }
+  .btn { background: var(--glass); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+    padding: 8px 16px; font: inherit; cursor: pointer; transition: background .15s, border-color .15s; }
+  .btn.primary { background: rgba(240,160,60,.18); border-color: var(--accent); }
+  .btn:hover { border-color: var(--accent); }
+  select { background: var(--glass); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font: inherit; }
+  .score { display: flex; gap: 18px; color: var(--muted); font-size: 14px; }
+  .score b { color: var(--text); }
+  .msg { min-height: 24px; color: var(--accent); text-align: center; max-width: 520px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  #board { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: min(92vw, 440px); padding: 8px;
+    background: var(--glass); border: 1px solid var(--line); border-radius: 16px; }
+  #board div { aspect-ratio: 1; border-radius: 50%; background: rgba(0,0,0,.35); border: 1px solid var(--line); cursor: pointer; transition: background .15s; }
+  #board div.X { background: var(--me); }
+  #board div.O { background: var(--her); }
+  #board div.last { animation: drop .3s ease-in; }
+  #board div.win { box-shadow: 0 0 0 3px var(--accent); }
+  #board.hover-col div.col-on:not(.X):not(.O) { background: rgba(255,240,225,.12); }
+  @keyframes drop { from { transform: translateY(-160%); } to { transform: none; } }
+</style>
+</head>
+<body>
+<script src="/ui/i18n.js"></script>
+<div class="score">Вы <span style="color:var(--me)">●</span>: <b id="s-me">0</b> · {name} <span style="color:var(--her)">●</span>: <b id="s-her">0</b> · ничьи: <b id="s-draw">0</b></div>
+<div id="board"></div>
+<div class="msg" id="msg"></div>
+<div class="row">
+  <select id="level"><option value="1">Поддаётся</option><option value="2" selected>Обычная</option><option value="3">Сильная</option></select>
+  <button class="btn primary" id="new">Новая партия</button>
+  <button class="btn" id="new-her">Пусть ходит она</button>
+</div>
+<script>
+const API = "/api/plugins/connect4";
+const $ = (s) => document.querySelector(s);
+const post = (p, body) => fetch(API + p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).then((r) => r.json());
+const cells = [];
+for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) {
+  const d = document.createElement("div");
+  d.dataset.c = c;
+  $("#board").appendChild(d); cells.push(d);
+}
+let busy = false;
+function draw(s) {
+  const win = (s.line || []).map(([r, c]) => r * 7 + c);
+  s.board.flat().forEach((v, i) => {
+    cells[i].className = v + (win.includes(i) ? " win" : "") + (s.last && s.last[0] * 7 + s.last[1] === i ? " last" : "");
+  });
+  if (s.text) $("#msg").textContent = s.text;
+  else if (s.over) $("#msg").textContent = { X: "Вы победили!", O: "Победила {name}.", draw: "Ничья." }[s.over];
+  $("#s-me").textContent = s.score.me; $("#s-her").textContent = s.score.her; $("#s-draw").textContent = s.score.draw;
+}
+$("#board").onclick = async (e) => {
+  const d = e.target.closest("[data-c]"); if (!d || busy) return;
+  busy = true; $("#msg").textContent = "думает…";
+  try { draw(await post("/move", { col: +d.dataset.c })); } finally { busy = false; }
+  if ($("#msg").textContent === "думает…") $("#msg").textContent = "";
+};
+$("#board").onmouseover = (e) => {
+  const d = e.target.closest("[data-c]"); if (!d) return;
+  $("#board").classList.add("hover-col");
+  cells.forEach((x) => x.classList.toggle("col-on", x.dataset.c === d.dataset.c));
+};
+const fresh = async (she) => draw(await post("/new", { level: +$("#level").value, she_starts: she }));
+$("#new").onclick = () => fresh(false);
+$("#new-her").onclick = () => fresh(true);
+fetch(API + "/state").then((r) => r.json()).then(draw);
+</script>
+</body>
+</html>

@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld("shikigami", {
   attention: () => ipcRenderer.send("attention"),
   reloadHotkeys: () => ipcRenderer.send("hotkeys:reload"),
   restart: () => ipcRenderer.send("app:restart"),
+  pickFolder: (start) => ipcRenderer.invoke("dialog:folder", start),   // папка для моделей; null — передумали
   // аватар
   avatarHit: (hit) => ipcRenderer.send("avatar:hit", hit),
   moveAvatar: (dx, dy) => ipcRenderer.send("avatar:move", { dx, dy }),

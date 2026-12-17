@@ -50,7 +50,9 @@
   const render = (text) => withName(translate(text));
 
   function fixText(node) {
-    if (node.parentElement?.closest(SKIP)) return;
+    // #messages целиком исключён, чтобы не трогать реплики человека, но пустая подсказка — текст интерфейса:
+    // её как раз надо перевести и подставить имя, в том числе при первом открытии чата до «Нового чата».
+    if (node.parentElement?.closest(SKIP) && !node.parentElement?.closest(".empty-hint")) return;
     if (!orig.has(node)) orig.set(node, node.nodeValue);
     const want = render(orig.get(node));
     if (node.nodeValue !== want) { node.__self = true; node.nodeValue = want; }

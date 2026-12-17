@@ -1,6 +1,8 @@
 # Shikigami 式神
 
-**An AI companion that lives on your Windows desktop — talks, helps, plays, and never phones home.**
+**An AI companion that lives on your Windows desktop — talks, helps, plays, and lets you choose your AI provider.**
+
+**New in 0.9.3** · Give your companion a name and a personality, import a VRM in setup, and try the new quiz and matching game. [Download for Windows](https://github.com/Timkin1337/Shikigami/releases/tag/v0.9.3)
 
 [Русский — ниже](#русский)
 
@@ -69,6 +71,8 @@ VRM1 Constraint Twist Sample (pixiv Inc.) — VRM Public License 1.0. Full list 
 ---
 
 ## Русский
+
+**Новое в 0.9.3** · Дайте помощнику имя, задайте характер и добавьте свою VRM при первом запуске. Попробуйте викторину и «Найди пару». [Скачать для Windows](https://github.com/Timkin1337/Shikigami/releases/tag/v0.9.3)
 
 **ИИ-компаньон на рабочем столе Windows: разговаривает, помогает, играет и ничего никуда не отправляет.**
 

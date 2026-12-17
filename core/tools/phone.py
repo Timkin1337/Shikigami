@@ -13,5 +13,8 @@ async def send_to_phone(path, caption=""):
     p = Path(path).expanduser()
     if not p.is_file():
         return {"error": f"нет такого файла: {p}"}
+    from .files import _secret
+    if _secret(p):
+        return {"error": "это файл с ключами или паролями — его не отправляю"}
     await telegram.bot.send_file(p, caption)
     return {"sent": p.name}

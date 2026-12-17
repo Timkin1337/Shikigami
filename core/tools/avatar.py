@@ -52,8 +52,43 @@ def switch_avatar(name):
     return {"ok": True, "now_wearing": hit.get("title") or hit["name"]}
 
 
-# avatar_outfit («сними туфли») убран 25.10: аватар не умеет скрывать части наряда (per_model.hidden никто не
-# читал), а инструмент всегда падал на импорте несуществующего avatar_parts. Вернуть — вместе со скрытием в ui/avatar.js.
+def clothing_report(model=None):
+    from ..clothing import inspect_model
+    model = model or current_model()
+    if not model:
+        return {"parts": [], "pull_chains": [], "supported": False}
+    report = inspect_model(DATA / "models" / model)
+    report["model"] = model
+    report["hidden"] = (config.get("avatar.per_model") or {}).get(model, {}).get("hidden", []) or []
+    return report
+
+
+@tool("avatar_outfit", "Части наряда текущей VRM: что можно снять или надеть. Без part вернёт список возможностей модели. "
+      "Верх, низ и платье нельзя снимать, если у модели нет отдельного нижнего слоя.",
+      {"part": S("Часть: shoes/обувь, accessory/ушки/хвост/очки или точное имя материала; пусто — список"),
+       "wear": {"type": "boolean", "description": "true — надеть/показать, false — снять/скрыть"}}, [], on_request=True)
+def avatar_outfit(part=None, wear=None):
+    report = clothing_report()
+    if not part:
+        return report
+    from ..clothing import find_part
+    found = find_part(report, part)
+    if not found:
+        return {"error": f"не нашла часть «{part}» у этой модели", "parts": report["parts"]}
+    if not found["removable"]:
+        return {"error": f"эту часть нельзя снять у этой модели: {found['why']}", "part": found}
+    hidden = set(report["hidden"])
+    # Материалы левой и правой обуви переключаются вместе.
+    names = {p["material"] for p in report["parts"] if p["kind"] == found["kind"] and p["removable"]} if found["kind"] in {"shoes","socks"} else {found["material"]}
+    hide = wear is False
+    if hide:
+        hidden.update(names)
+    else:
+        hidden.difference_update(names)
+    model = report["model"]
+    config.update({"avatar": {"per_model": {model: {"hidden": sorted(hidden)}}}})
+    bus.emit("avatar.outfit", model=model, hidden=sorted(hidden))
+    return {"ok": True, "part": found["material"], "wear": not hide, "hidden": sorted(hidden)}
 
 
 @tool("avatar_home", "{name} уходит домой — в свою комнату на рабочем столе (on=true) или возвращается на рабочий стол (on=false).",

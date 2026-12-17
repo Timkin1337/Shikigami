@@ -4,6 +4,7 @@ config.json
 data/*.db*
 data/*.json
 data/*.log
+data/logs/
 data/audio/
 data/cache/
 data/uploads/

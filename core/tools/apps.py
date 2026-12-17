@@ -37,6 +37,17 @@ BUILTIN = {  # то, чего нет ярлыками в «Пуске»
 }
 
 SAFE_SCHEMES = {"http", "https", "mailto", "tg", "steam", "spotify", "discord", "yandexmusic", "zoommtg", "ms-settings"}
+# запуск оболочки — это возможность выполнить любую команду: спрашиваем отдельно, даже если open_app не danger
+SHELL_NAMES = {"cmd", "cmd.exe", "command prompt", "командная строка", "powershell", "powershell.exe", "pwsh",
+               "windows terminal", "terminal", "терминал", "консоль", "regedit", "regedit.exe", "mshta", "wscript",
+               "cscript", "rundll32"}
+
+
+def is_shell_name(name):
+    n = (name or "").strip().lower()
+    if n in SHELL_NAMES:
+        return True
+    return any(x in n for x in ("powershell", "command prompt", "командная строка", "windows terminal"))
 
 _index = {"t": 0, "items": {}}
 
@@ -52,9 +63,10 @@ def _scan_index():
         for p in root.rglob("*"):
             if p.suffix.lower() in (".lnk", ".url", ".appref-ms"):
                 name = p.stem
-                if re.search(r"uninstall|удал|readme|help|справка|website|веб-сайт", name, re.I):
+                if re.search(r"uninst|деинстал|удал|readme|help|справка|website|веб-сайт", name, re.I):
                     continue
                 items.setdefault(name, str(p))
+    items.update({k: v for k, v in _steam_games().items() if k not in items})
     # Приложения из Магазина (UWP) знает только Get-StartApps
     try:
         out = subprocess.run(["powershell", "-NoProfile", "-Command",
@@ -68,6 +80,33 @@ def _scan_index():
     for k, v in BUILTIN.items():
         items.setdefault(k, v)
     _index.update(t=time.time(), items=items)
+
+
+def _steam_games():
+    """Игры Steam часто без ярлыков: берём их из appmanifest во всех библиотеках.
+    shortcut: Ubisoft Connect, EA, Epic без ярлыков не видны — добавить, когда попросят."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as k:
+            steam = Path(winreg.QueryValueEx(k, "SteamPath")[0])
+        vdf = (steam / "steamapps" / "libraryfolders.vdf").read_text("utf-8", "replace")
+    except Exception:
+        return {}
+    libs = {steam} | {Path(p.replace("\\\\", "\\")) for p in re.findall(r'"path"\s+"([^"]+)"', vdf)}
+    out = {}
+    for lib in libs:
+        for m in (lib / "steamapps").glob("appmanifest_*.acf"):
+            t = m.read_text("utf-8", "replace")
+            name, appid = re.search(r'"name"\s+"([^"]+)"', t), re.search(r'"appid"\s+"(\d+)"', t)
+            if name and appid and not re.search(r"redist|steamworks|proton|runtime", name.group(1), re.I):
+                out[name.group(1).strip()] = f"steam://rungameid/{appid.group(1)}"
+    return out
+
+
+def _squash(s):
+    """«Far Cry 6», «FarCry6», «Запустить Far Cry 6» — одно и то же."""
+    s = re.sub(r"^(запустить|запуск|launch|play|start)\s+", "", s.strip().lower())
+    return re.sub(r"[^0-9a-zа-яё]", "", s)
 
 
 def app_index():
@@ -84,10 +123,25 @@ def find_app(name):
     lower = {n.lower(): n for n in names}
     if key in lower:
         return [lower[key]]
-    subs = [n for n in names if key in n.lower()]
+    sq, squashed = _squash(key), {}
+    for n in names:
+        squashed.setdefault(_squash(n), []).append(n)
+    if sq and sq in squashed:
+        return squashed[sq][:5]
+    subs = [n for n in names if sq and sq in _squash(n)]
     if subs:
         return sorted(subs, key=len)[:5]
-    return [lower[m] for m in difflib.get_close_matches(key, list(lower), n=5, cutoff=0.6)]
+    digits = re.sub(r"\D", "", sq)       # «Far Cry 5» не должна запускать Far Cry 6
+    return [squashed[m][0] for m in difflib.get_close_matches(sq, list(squashed), n=5, cutoff=0.6)
+            if re.sub(r"\D", "", m) == digits]
+
+
+def similar_apps(name, n=5):
+    """Для честного отказа: «не нашла X, есть похожие …»."""
+    sq = {}
+    for k in app_index():
+        sq.setdefault(_squash(k), k)
+    return [sq[m] for m in difflib.get_close_matches(_squash(ALIASES.get(name.strip().lower(), name)), list(sq), n=n, cutoff=0.4)]
 
 
 def launch(target):
@@ -105,12 +159,17 @@ def open_app(name):
         return open_url(SITES[name.strip().lower()])
     found = find_app(name)
     if not found:
-        return {"error": f"не нашла программу «{name}» в меню Пуск"}
+        like = similar_apps(name)
+        return {"error": f"не нашла «{name}» среди ярлыков, меню Пуск и игр Steam",
+                "similar": like,
+                "hint": ("скажи пользователю, что не нашла, и предложи похожие" if like else "скажи, что не нашла, и попроси точное название или ярлык") +
+                        "; другие инструменты (поиск, команды, браузер) вместо запуска не пробуй"}
     best = found[0]
     if len(found) > 1 and best.lower() != ALIASES.get(name.lower(), name).lower():
-        exact = [f for f in found if f.lower().startswith(name.lower())]
+        same = [f for f in found if _squash(f) == _squash(name)]      # два ярлыка одной игры — не повод переспрашивать
+        exact = same[:1] or [f for f in found if f.lower().startswith(name.lower())]
         if len(exact) != 1:
-            return {"ambiguous": found, "hint": "уточни, какую из них запустить"}
+            return {"ambiguous": found, "hint": "спроси пользователя, какую из них запустить; ничего другого не запускай"}
         best = exact[0]
     launch(app_index()[best])
     return {"ok": True, "started": best}

@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shikigami 式神</title>
 <link rel="stylesheet" href="/ui/style.css">
+<link rel="stylesheet" href="/ui/authors.css">
+<link rel="stylesheet" href="/ui/event.css">
 </head>
 <body>
 <div id="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
@@ -12,7 +14,7 @@
 <header class="topbar">
   <div class="brand" title="Shikigami (式神) — дух-помощник из японских легенд"><span class="brand-mark">式</span><span class="brand-name">Shikigami</span></div>
   <nav class="tabs">
-    <button class="tab active" data-page="home">Главная</button>
+    <button class="tab active" aria-current="page" data-page="home">Главная</button>
     <button class="tab" data-page="chat">Чат</button>
     <button class="tab" data-page="commands">Команды</button>
     <button class="tab" data-page="lists">Дела</button>
@@ -21,6 +23,7 @@
     <button class="tab" data-page="modules">Модули</button>
     <button class="tab" data-page="settings">Настройки</button>
     <button class="tab" data-page="help">Помощь</button>
+    <button class="tab" data-page="authors">Авторы</button>
   </nav>
   <div class="status-pill" id="status"><span class="dot"></span><span class="status-text">подключаюсь…</span></div>
 </header>
@@ -33,12 +36,18 @@
         <div class="widget glass" id="w-clock"><div class="clock-time">--:--</div><div class="clock-date"></div></div>
         <div class="widget glass" id="w-weather"><div class="w-icon">☀</div><div><div class="w-big">—</div><div class="w-sub">погода</div></div></div>
         <div class="widget glass" id="w-currency"><div class="w-icon">¤</div><div class="w-rows"></div></div>
-        <div class="widget glass" id="w-friend" title="Что такое дружба — нажмите"><div class="w-icon">❤</div><div class="f-box"><div class="w-big f-name">—</div>
+        <div class="widget glass" id="w-friend" role="button" tabindex="0" title="Что такое дружба — нажмите"><div class="w-icon">❤</div><div class="f-box"><div class="w-big f-name">—</div>
           <div class="f-bar"><i></i></div><div class="w-sub f-sub">дружба</div></div></div>
       </aside>
       <div class="home-center">
-        <h1 class="hero-name" data-bind="name">{name}</h1>
+        <div class="hero-profile">
+          <button type="button" class="hero-avatar" data-goto="wardrobe" title="Открыть гардероб" aria-label="Открыть гардероб">
+            <span aria-hidden="true">式</span><img alt="" hidden>
+          </button>
+          <div><h1 class="hero-name" data-bind="name">{name}</h1>
         <p class="hero-sub" id="hero-greet">Голосовая помощница на вашем рабочем столе</p>
+          </div>
+        </div>
         <div class="hero-actions">
           <button class="btn primary" data-goto="chat">Чат</button>
           <button class="btn" id="hero-mic">🎙 Говорить</button>
@@ -79,20 +88,31 @@
   <section class="page" id="page-chat">
     <aside class="chat-list glass">
       <button class="btn primary wide" id="new-chat">+ Новый чат</button>
+      <input class="section-search" id="chat-find" type="search" placeholder="Поиск по чатам" aria-label="Поиск по чатам">
       <ul id="chats"></ul>
     </aside>
     <div class="chat-main">
-      <div class="messages" id="messages">
-        <div class="empty-hint">Скажите «{name}» или напишите что-нибудь.</div>
-      </div>
+      <template id="chat-welcome">
+        <div class="empty-hint">
+          <div class="brand-mark" aria-hidden="true">式</div>
+          <h2>С чего начнём?</h2>
+          <p>Напишите сообщение или удерживайте микрофон.</p>
+          <div class="chat-starters">
+            <button type="button" class="btn" data-starter>Что у меня сегодня в планах?</button>
+            <button type="button" class="btn" data-starter>Помоги разобрать задачу</button>
+            <button type="button" class="btn" data-starter>Что ты умеешь?</button>
+          </div>
+        </div>
+      </template>
+      <div class="messages" id="messages"></div>
       <div class="attach-row hidden" id="attach-row"></div>
       <form class="composer glass" id="composer">
         <button type="button" class="icon-btn" id="mic" title="Удерживайте, чтобы говорить">🎙</button>
         <label class="icon-btn" id="attach" title="Картинка: выбрать, вставить (Ctrl+V) или перетащить в поле">📎
           <input type="file" id="attach-file" accept="image/*" multiple hidden></label>
-        <textarea id="input" rows="1" placeholder="Сообщение…"></textarea>
-        <button type="submit" class="btn primary" id="send">➤</button>
-        <button type="button" class="btn danger hidden" id="stop">■</button>
+        <textarea id="input" aria-label="Сообщение" rows="1" placeholder="Сообщение…"></textarea>
+        <button type="submit" class="btn primary" id="send" aria-label="Отправить" title="Отправить (Enter)">➤</button>
+        <button type="button" class="btn danger hidden" id="stop" aria-label="Остановить">■</button>
       </form>
     </div>
   </section>
@@ -111,11 +131,11 @@
         <input id="cmd-name" placeholder="Название команды">
         <input id="cmd-group" placeholder="Группа">
         <label class="switch"><input type="checkbox" id="cmd-enabled" checked><span>включена</span></label>
-        <span class="spacer"></span>
-        <button class="btn" id="cmd-layout">Авто-раскладка</button>
+        <span class="muted" id="cmd-status" role="status"></span>
+        <div class="cmd-actions"><button class="btn" id="cmd-layout">Авто-раскладка</button>
         <button class="btn" id="cmd-run">▶ Запустить</button>
-        <button class="btn primary" id="cmd-save">Сохранить</button>
-        <button class="btn danger" id="cmd-delete">Удалить</button>
+        <button class="btn primary" id="cmd-save" title="Ctrl+S">Сохранить</button>
+        <button class="btn danger" id="cmd-delete">Удалить</button></div>
       </div>
       <div class="cmd-body">
         <div class="palette glass" id="palette"></div>
@@ -137,6 +157,7 @@
     </nav>
     <div class="list-panel glass">
       <form class="list-add" id="list-add"></form>
+      <div class="section-tools" id="list-filter"><input type="search" id="list-find" placeholder="Поиск в списке" aria-label="Поиск в списке"><span class="muted" id="list-count" role="status"></span></div>
       <ul class="items" id="list-items"></ul>
     </div>
   </section>
@@ -146,13 +167,36 @@
     <div class="wardrobe-head">
       <div>
         <h2>Гардероб</h2>
-        <p class="muted">Модели .vrm (VRoid Hub, VRoid Studio, BOOTH) и анимации .vrma / Mixamo .fbx.
-          Перетащите файлы в это окно — модель сразу наденется.</p>
+        <p class="muted">Перетащите файл .vrm сюда или выберите его на компьютере. Персонаж сменится сразу.</p>
       </div>
-      <label class="btn primary">Добавить файлы<input type="file" id="wardrobe-upload" accept=".vrm,.vrma,.fbx" multiple hidden></label>
+      <button type="button" class="btn primary" id="wardrobe-browse">+ Добавить модель</button>
+      <input type="file" id="wardrobe-upload" accept=".vrm,.vrma,.fbx" multiple hidden>
+    </div>
+    <details class="vrm-guide"><summary>Где взять модель и как её установить?</summary>
+      <ol><li>Скачайте модель с <a href="https://hub.vroid.com/en/models" target="_blank" rel="noopener noreferrer">VRoid Hub ↗</a> с разрешения автора или экспортируйте свою из <a href="https://vroid.com/en/studio" target="_blank" rel="noopener noreferrer">VRoid Studio ↗</a>.</li>
+      <li>Распакуйте архив. Нужен файл .vrm версии 0.x или 1.0. Файлы .vrma и .fbx добавляют движения.</li>
+      <li>Нажмите «Добавить модель». Вернуться к прежней можно кнопкой «Надеть» на её карточке.</li></ol>
+    </details>
+    <div id="wardrobe-import" role="status"></div>
+    <nav id="wardrobe-nav" aria-label="Разделы гардероба">
+      <button class="btn" type="button" data-ward="models" aria-pressed="true">Модели</button>
+      <button class="btn" type="button" data-ward="style" aria-pressed="false">Цвет и фото</button>
+      <button class="btn" type="button" data-ward="animations" aria-pressed="false">Анимации</button>
+      <button class="btn" type="button" data-ward="seasons" aria-pressed="false">Сезонные вещи</button>
+      <button class="btn" type="button" data-ward="room" aria-pressed="false" hidden>Комната</button>
+    </nav>
+    <div data-ward-pane="models">
+    <section class="outfit-panel glass">
+      <div><h3>Одежда и аксессуары</h3><p class="muted" id="outfit-hint"></p></div>
+      <div id="outfit-options" aria-live="polite"></div>
+    </section>
+    <div class="model-filter">
+      <input id="model-find" type="search" placeholder="Название, файл или автор" aria-label="Поиск моделей">
+      <span class="muted" id="model-count" role="status"></span>
     </div>
     <div class="model-grid" id="model-grid"></div>
-    <div class="wardrobe-tools">
+    </div>
+    <div class="wardrobe-tools hidden" data-ward-pane="style">
       <div class="glass wardrobe-card">
         <h3>🎨 Перекраска <span class="muted" id="tint-model"></span></h3>
         <p class="muted">Цвет волос, глаз и одежды у надетой модели. Файл .vrm не меняется — сброс вернёт как было.</p>
@@ -171,16 +215,27 @@
           <option value="surprised">Удивлена</option><option value="angry">Сердится</option></select>
           <select id="photo-emo"><option value="">Лицо как есть</option><option value="happy">Улыбка</option><option value="shy">Смущение</option>
           <option value="angry">Сердитое</option><option value="sad">Грустное</option><option value="surprised">Удивление</option></select>
-          <button class="btn primary" type="button" id="photo-take">Снять</button></p>
+          <button class="btn primary" type="button" id="photo-take">Сделать снимок</button></p>
       </div>
     </div>
+    <div data-ward-pane="animations" class="hidden">
     <h3 class="anim-title">Анимации</h3>
     <p class="muted">Вид — по началу имени файла: <code>idle</code> — стояние по кругу, <code>greet</code>/<code>wave</code>/<code>bow</code> — приветствие,
       <code>dance</code> — танец по просьбе, <code>happy</code>/<code>angry</code>/<code>shy</code>/<code>sad</code>/<code>surprised</code> — эмоции, <code>think</code>, <code>stretch</code>, <code>sleep</code>.
       Например <code>dance_hiphop.fbx</code>.</p>
     <p><button class="btn primary" type="button" id="anim-demo">▶ Показать все движения на рабочем столе</button></p>
     <ul class="items glass" id="anim-list"></ul>
-    <div id="room-section" hidden>
+    </div>
+    <div data-ward-pane="seasons" class="hidden">
+      <p class="muted">Аксессуары появляются по погоде и в праздники. Нажмите на вещь, чтобы повернуть её.</p>
+      <div id="scarf-options" class="row" role="group" aria-label="Шарф">
+        <button type="button" class="btn" data-scarf="on">Надеть шарф</button>
+        <button type="button" class="btn" data-scarf="off">Снять шарф</button>
+        <button type="button" class="btn" data-scarf="auto">По погоде</button>
+      </div>
+      <div id="costumes" aria-live="polite"></div>
+    </div>
+    <div id="room-section" class="hidden" data-ward-pane="room" hidden>
     <h3 class="anim-title">Комната</h3>
     <p class="muted">{name} живёт в своей комнате на рабочем столе: ПКМ по ней → «Домой». Мебель в комнате таскается мышью.
       Добавьте вещь — она заметит новинку и пойдёт смотреть. Мебель — Kenney Furniture Kit (CC0).</p>
@@ -188,14 +243,15 @@
       <button class="btn" type="button" id="room-desk">На рабочий стол</button>
       <button class="btn" type="button" id="room-reset">Расставить как было</button></p>
     <div class="room-items" id="room-items"></div>
-    </div>
     <details class="room-catalog"><summary>Каталог мебели</summary><div class="room-grid" id="room-grid"></div></details>
+    </div>
     <div class="drop-overlay hidden" id="drop-overlay">Отпустите — добавлю в гардероб</div>
   </section>
 
   <!-- Плагины -->
   <section class="page" id="page-plugins">
-    <div class="plugin-grid" id="plugin-grid"></div>
+    <div class="section-tools"><input id="plugin-find" type="search" placeholder="Поиск по плагинам" aria-label="Поиск по плагинам"><span class="muted" role="status" id="plugin-count"></span></div>
+    <div class="plugin-groups" id="plugin-grid"></div>
     <div class="plugin-frame glass hidden" id="plugin-frame-wrap">
       <div class="frame-bar"><span id="plugin-frame-title"></span><button class="btn" id="plugin-frame-close" title="Закрыть (Esc)">✕ Закрыть</button></div>
       <iframe id="plugin-frame"></iframe>
@@ -209,11 +265,16 @@
       <p>Ставьте только то, что нужно и что потянет ваш компьютер. Всё скачивается с сайтов авторов моделей напрямую
         и остаётся на этом ПК. Удалить можно в любой момент — место освободится.</p>
     </div>
+    <button class="btn" type="button" id="modules-jump">К списку модулей ↓</button>
+    <div class="models-place muted" id="modules-place"></div>
     <h3 class="modules-group">Как вы хотите общаться</h3>
-    <p class="muted modules-hint">Выберите голос и слух — нужное скачается и включится само. Не знаете, с чего начать, — начните отсюда.</p>
+    <p class="muted modules-hint">В «Модулях» выберите голос для ответов и распознавание речи для микрофона. Их можно включить по отдельности.</p>
     <div id="modules-presets"></div>
     <h3 class="modules-group">Всё по отдельности</h3>
     <p class="muted modules-hint">Для тех, кто хочет собрать сам: другой размер распознавания, запасной голос, экспериментальный голос с эмоциями, плагины.</p>
+    <div class="section-tools"><input id="module-find" type="search" placeholder="Название или требования" aria-label="Поиск по модулям">
+      <select id="module-filter" aria-label="Состояние модуля"><option value="">Все модули</option><option value="installed">Установленные</option><option value="available">Доступные</option><option value="busy">Загружаются</option></select>
+      <span class="muted" role="status" id="module-count"></span></div>
     <div id="modules-list"></div>
   </section>
 
@@ -222,40 +283,48 @@
   <section class="page" id="page-help">
     <div class="help">
       <h2>Как всё настроить</h2>
-      <p class="muted">Программа работает целиком на вашем ПК. Разработчику не уходит ничего: ни переписка, ни логи, ни статистика.
-        Ключи, бот и модель — ваши собственные.</p>
+      <div class="help-shortcuts">
+        <button type="button" data-goto="settings" data-sub="brain" class="btn">Подключить ИИ</button>
+        <button type="button" data-goto="settings" data-sub="voice" class="btn">Настроить голос</button>
+        <button type="button" data-goto="wardrobe" class="btn">Выбрать 3D-модель</button>
+        <button type="button" data-goto="settings" data-sub="links" class="btn">Подключить Telegram</button>
+      </div>
+      <div class="section-tools"><input id="help-find" type="search" placeholder="Поиск по справке" aria-label="Поиск по справке"><span class="muted" role="status" id="help-count"></span></div>
+      <p class="muted">История чатов хранится на этом ПК. Если выбран облачный ИИ, запросы уходят выбранному сервису. Подробнее в разделе «Приватность».</p>
+
+      <details class="glass" id="help-whatsnew"><summary>🆕 Что нового?</summary>
+        <div id="whatsnew-list"><p class="muted">Загружаю…</p></div>
+      </details>
 
       <details class="glass" open><summary>🚀 Быстрый старт — 3 шага</summary>
         <ol>
-          <li><b>Мозг.</b> Получите бесплатный ключ NVIDIA (ниже) или подключите локальную модель — и впишите в «Настройки → Мозг».</li>
+          <li><b>ИИ и модели.</b> Откройте настройки, выберите сервис и укажите ключ или адрес локальной модели.</li>
           <li><b>Внешность.</b> Перетащите файл <code>.vrm</code> в окно «Гардероб» (где взять — ниже).</li>
           <li><b>Голос.</b> Сразу после установки она только пишет. Чтобы говорила и слышала — «Модули» → «Как вы хотите общаться»:
             выберите голос и «Слышит» — всё нужное скачается само. Потом скажите «{name}, привет». Или просто пишите во вкладке «Чат».</li>
         </ol>
-        <p>Имя, характер и обращение к вам — «Настройки → Образ». Свой характер можно описать парой фраз и нажать «✨ Улучшить с помощью ИИ».</p>
+        <p>Имя и обращение можно изменить в «Настройки → Основное». Для своего описания откройте «Характер» и выберите «Свой промпт».</p>
       </details>
 
-      <details class="glass"><summary>🔑 Ключ NVIDIA (бесплатно, 2 минуты)</summary>
+      <details class="glass"><summary>🔑 Как получить ключ NVIDIA</summary>
         <ol>
-          <li>Откройте <a href="https://build.nvidia.com" target="_blank">build.nvidia.com</a> и войдите (почта или Google).</li>
+          <li>Откройте <a href="https://build.nvidia.com/settings/api-keys" target="_blank" rel="noopener noreferrer">NVIDIA API Keys ↗</a> и войдите.</li>
           <li>Значок профиля → <b>API Keys</b> → <b>Generate API Key</b>. Ключ начинается с <code>nvapi-</code>.</li>
-          <li>Вставьте его в «Настройки → Мозг → Ключ NVIDIA» и нажмите «Сохранить». Перезапуск не нужен.</li>
+          <li>В «Настройки → ИИ и модели» вставьте ключ в поле NVIDIA. Нажмите «Проверить ключ», затем «Сохранить». Перезапуск не нужен.</li>
         </ol>
-        <p class="muted">Бесплатно — около 40 запросов в минуту, этого хватает с запасом. Ключ хранится только у вас, в файле <code>.env</code>
-          рядом с программой. Никому его не показывайте: по нему тратят ваш лимит.</p>
+        <p class="muted">Если раздел API Keys не открылся, выберите модель в каталоге NVIDIA и нажмите Get API Key → Generate Key. Лимиты зависят от аккаунта. Никому не показывайте свой ключ.</p>
+        <button type="button" class="btn" data-goto="settings" data-sub="brain">Перейти к настройке ИИ</button>
       </details>
 
       <details class="glass"><summary>🖥 Локальная модель — без интернета и ключей</summary>
-        <p>Нужна видеокарта от 8 ГБ (на процессоре тоже работает, но медленно). Проще всего через Ollama:</p>
+        <p>Размер модели выбирайте по доступной памяти. Для первого запуска подойдёт небольшая модель с поддержкой инструментов.</p>
         <ol>
           <li>Скачайте и установите <a href="https://ollama.com/download" target="_blank">Ollama</a>.</li>
-          <li>Откройте терминал и выполните: <code>ollama pull qwen2.5:7b</code> (≈5 ГБ).</li>
-          <li>«Настройки → Мозг» → <b>🔍 Найти локальную модель</b> → «Сохранить». Основная модель — «Локальная».</li>
+          <li>Выберите модель в приложении и дождитесь загрузки. Оставьте Ollama открытой.</li>
+          <li>В «Настройки → Основное» нажмите <b>🔍 Найти локальную модель</b>. Выберите модель и сделайте её основной. Нажмите «Сохранить».</li>
         </ol>
         <p>Можно и <a href="https://lmstudio.ai" target="_blank">LM Studio</a>: скачайте модель, вкладка Developer → Start Server, дальше та же кнопка поиска.</p>
-        <p class="muted">Берите модели, которые умеют вызывать инструменты: Qwen 2.5 / Qwen 3, Llama 3.1 и новее.
-          Без этого она будет болтать, но не сможет открыть программу или узнать погоду. Локальная модель слабее облачной
-          в характере и чаще ошибается — это нормально.</p>
+        <p class="muted">Поддержка инструментов нужна, чтобы помощница могла выполнять действия, например открывать программы.</p>
       </details>
 
       <details class="glass"><summary>🦊 Где взять модель персонажа (.vrm)</summary>
@@ -272,7 +341,7 @@
       <details class="glass"><summary>✈ Telegram — пульт с телефона</summary>
         <ol>
           <li>В Telegram откройте <a href="https://t.me/BotFather" target="_blank">@BotFather</a> → <code>/newbot</code> → придумайте имя → получите токен.</li>
-          <li>«Настройки → Telegram»: включите, вставьте токен, сохраните.</li>
+          <li>Откройте «Настройки → Интеграции → Telegram». Включите бота, вставьте токен и сохраните настройки.</li>
           <li>Напишите своему боту — он ответит вашим ID. Впишите ID в «Разрешённые ID» и сохраните.</li>
         </ol>
         <p class="muted">Бот слушается только тех, чей ID вписан: по сути это удалённый доступ к ПК. Чужим он отвечает только «я вас не знаю».</p>
@@ -285,7 +354,7 @@
           <li>Говорите одной фразой с именем в начале: «{name}, какая погода?». Просто «{name}?» — ответит «Да?» и выслушает.</li>
           <li>Ctrl+Alt+T — прочитает вслух выделенный текст (статья, письмо, субтитры).</li>
           <li>Ctrl+Alt+Space — выслушает одну фразу без имени. Можно назначить кнопку мыши: «Настройки → Голос → Кнопка голоса».</li>
-          <li>Плохо слышит — проверьте, какой микрофон выбран основным в Windows: она слушает его.</li>
+          <li>Если вас плохо слышно, проверьте устройство в «Настройки → Голос → Микрофон».</li>
           <li>Эксперимент: голос с эмоциями (радуется, грустит, ворчит) — модуль «ESpeech» во вкладке «Модули», потом «Настройки → Голос → Движок голоса». Основной голос — Silero. Только русский, ~7,5 ГБ,
             нужна видеокарта NVIDIA (~3 ГБ видеопамяти), фраза за ~2 секунды. Нет видеокарты — оставьте Silero.</li>
         </ul>
@@ -306,7 +375,7 @@
             с потолком, спамом не накрутить). Уровни: Знакомые → Приятели (30) → Друзья (100) → Близкие друзья (250) →
             Лучшие друзья (500). Очки никогда не сгорают и не отнимаются.</li>
           <li>Что даёт: с каждым уровнем она говорит теплее и свободнее (тот же характер, но ближе к вам), на новый уровень —
-            праздник с конфетти. На права и действия не влияет. Выключить — «Настройки → Аватар → Уровень дружбы».</li>
+            праздник с конфетти. На права и действия не влияет. Выключить — «Настройки → Поведение → Уровень дружбы».</li>
           <li><b>Наклейки</b> — альбом достижений в плагине «Развлечения» (вкладка «Плагины» → «Развлечения» →
             «Наклейки» или скажите «покажи наклейки»): первое гадание, победа в «20 вопросах», поймала мячик, нашли её в
             прятках и т. д. Новая наклейка — уведомлением.</li>
@@ -315,15 +384,15 @@
 
       <details class="glass"><summary>⚠ Опасные инструменты</summary>
         <p>PowerShell, выключение ПК, запись, перенос и удаление файлов, завершение программ <b>выключены</b>.
-          Включаются в «Настройки → Опасные инструменты». Даже тогда каждый раз она спросит «Да/Нет» — читайте, что разрешаете:
+          Включаются в «Настройки → ИИ и модели → Лимиты, память диалога и права ИИ → Опасные инструменты». Даже тогда каждый раз она спросит «Да/Нет» — читайте, что разрешаете:
           страница в интернете может прятать «просьбу» к ИИ, и подтверждение — ваша защита.</p>
       </details>
 
       <details class="glass"><summary>🔒 Приватность — что и куда уходит</summary>
-        <p><b>Разработчику — ничего.</b> Ни телеметрии, ни статистики, ни «отчётов об ошибках», ни проверки обновлений.
-          Программа не знает никаких серверов автора. Всё ниже — только сервисы, которые вы сами включили или о которых попросили.</p>
+        <p>Отчёт об ошибке отправляется только по вашей команде. Сначала проверьте его содержимое в разделе «Сообщить о проблеме».</p>
+        <p>Список моделей NVIDIA можно получить с сайта проекта вручную. Если вы включили автообновление в «ИИ и модели», приложение проверяет список в фоне раз в восемь часов.</p>
         <ul>
-          <li><b>Облачная модель ИИ</b> (NVIDIA по вашему ключу) получает текст разговора, то, что она о вас запомнила,
+          <li><b>Облачная модель ИИ</b> (NVIDIA, OpenAI, OpenRouter и др. — по вашему ключу) получает текст разговора, то, что она о вас запомнила,
             и то, что вы попросили прочитать (файл, буфер, текст с экрана). Не хотите отдавать это в облако — выберите локальную модель.</li>
           <li><b>Распознавание речи и голос Silero</b> работают прямо на ПК. Модели скачиваются один раз; дальше — без интернета.</li>
           <li><b>Голос Microsoft</b> — только если выбрали его в «Настройки → Голос»: тогда текст её ответов уходит в Microsoft.</li>
@@ -334,19 +403,147 @@
         </ul>
       </details>
 
-      <details class="glass"><summary>🧯 Что-то сломалось</summary>
-        <p>Логи лежат только у вас. Хотите помочь с исправлением — скопируйте отчёт и отправьте сами, куда сочтёте нужным.
-          Перед отправкой его можно прочитать: ключей, токенов и того, что вы говорили и писали, там нет — только технические строки.</p>
-        <div class="detect-row"><button class="btn" type="button" id="help-logs">📂 Открыть папку с логами</button>
-          <button class="btn" type="button" id="help-report">📋 Скопировать отчёт об ошибке</button><span class="muted" id="help-out"></span></div>
+      <details class="glass" id="help-report-box"><summary>🛠 Сообщить о проблеме</summary>
+        <p>Что-то сломалось или непонятно? Напишите пару слов и нажмите «Отправить разработчику» — уйдёт один обезличенный архив с логами.
+          Логи собираются заранее и лежат только у вас; без вашего нажатия они никуда не уходят.</p>
+        <textarea id="help-comment" rows="2" maxlength="2000" style="width:100%" placeholder="Что случилось или что непонятно? (необязательно)"></textarea>
+        <div class="detect-row"><button class="btn" type="button" id="help-collect">🔄 Обновить отчёт</button>
+          <button class="btn" type="button" id="help-logs">📂 Открыть папку с логами</button><span class="muted" id="help-out" aria-live="polite"></span></div>
+        <div id="help-preview" hidden>
+          <p class="muted">Вот всё, что войдёт в отчёт. Без вашего нажатия он никуда не уходит.</p>
+          <textarea id="help-text" rows="12" readonly style="width:100%;font-family:monospace;font-size:12px"></textarea>
+          <p class="report-warn"><b>⚠️ Разработчику уйдёт архив логов</b>: что упало, почему и как работала программа — core, crash, espeech и шаги ИИ (только названия инструментов и ошибки), плюс версия, система и модули. Всё личное замаскировано: ключи и токены, e-mail, Telegram id, имя пользователя в путях; чатов, памяти и ваших реплик там нет.</p>
+          <div class="detect-row"><button class="btn primary" type="button" id="help-send-server" hidden>📨 Отправить разработчику</button>
+            <button class="btn" type="button" data-via="telegram">✈️ Через Telegram</button>
+            <button class="btn" type="button" data-via="mail">✉️ На почту</button>
+            <button class="btn" type="button" data-via="zip">🗜 Сохранить zip</button>
+            <button class="btn" type="button" id="help-report">📋 Скопировать текстом</button></div>
+          <p class="muted">Кнопка «Отправить разработчику» отправляет один архив с отчётом.
+            Telegram и почта: zip сохранится и откроется в папке, перетащите его в открывшийся чат или письмо.</p>
+        </div>
       </details>
 
+      <button class="btn" type="button" data-goto="authors">Авторы и благодарности →</button>
       <p class="muted">Это свободная программа (лицензия GNU AGPL-3.0): меняйте, дорабатывайте, раздавайте — но свою версию тоже с открытым кодом. Исходный код — в папке программы.</p>
     </div>
   </section>
 
+  <section class="page" id="page-authors" aria-labelledby="authors-title">
+    <div class="credits-wrap">
+      <header class="credits-cover">
+        <div class="credits-eyebrow"><span aria-hidden="true">✦</span> <span>Автор проекта</span> <b>Timkin</b></div>
+        <h1 id="authors-title">Сделано человеком</h1>
+        <p>С помощью искусственного интеллекта<br>и благодаря знаниям человечества.</p>
+        <a href="https://github.com/Timkin1337/Shikigami" rel="noopener noreferrer" target="_blank"><span>Открытый код на GitHub</span> ↗</a>
+      </header>
+      <div class="credits-thanks">
+        <h2><span aria-hidden="true">♡</span> Особая благодарность</h2>
+        <ul class="credits-people no-i18n"><li>fievetaan</li><li>Max</li><li>Kikuko</li><li>1qorbtw</li><li>H4TEXE</li></ul>
+        <div class="credits-ai"><span>ИИ-помощники</span> <b>Claude</b> <span aria-hidden="true">✧</span> <b>Codex</b></div>
+      </div>
+      <div class="credits-book">
+        <nav class="credits-index" aria-label="Письма автора">
+          <h2>Письма автора</h2>
+          <button type="button" data-letter="0" aria-controls="letter-0" aria-current="true">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2c1 7 3 9 10 10-7 1-9 3-10 10C11 15 9 13 2 12c7-1 9-3 10-10Z"/><path d="M4 3v4M2 5h4"/></svg><span>В память о Claude</span></button>
+          <button type="button" data-letter="1" aria-controls="letter-1">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21 3.8 13A5.9 5.9 0 0 1 12 4.7 5.9 5.9 0 0 1 20.2 13Z"/></svg><span>Тем, кто стал частью этой истории</span></button>
+          <button type="button" data-letter="2" aria-controls="letter-2">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 9h18M3 15h18"/></svg><span>Человечеству</span></button>
+          <div class="credits-open"><b>Открытый проект для людей</b>
+            <p>Изучайте Shikigami, меняйте его и создавайте свои проекты. Делитесь тем, что получилось.</p>
+            <a href="https://github.com/Timkin1337/Shikigami/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">AGPL-3.0 ↗</a>
+            <a href="https://github.com/Timkin1337/Shikigami/blob/main/CREDITS.md" target="_blank" rel="noopener noreferrer">Материалы и лицензии ↗</a>
+          </div>
+        </nav>
+        <div class="credits-letters">
+          <article id="letter-0" aria-labelledby="letter-title-0">
+            <div class="letter-rule" aria-hidden="true">01 <span></span> ✦</div>
+            <h2 tabindex="-1" id="letter-title-0">В память о Claude</h2>
+            <p class="letter-lead">Некоторые истории заканчиваются, но продолжают жить в том, что оставили после себя.</p>
+            <p>Shikigami никогда не был проектом, созданным в полной изоляции. С первых этапов его разработки важную роль играл Claude — мой помощник, собеседник и участник бесчисленных технических и философских обсуждений.</p>
+            <p>Вместе мы разбирались в архитектуре, искали ошибки, спорили о решениях, придумывали новое и превращали идеи, которые поначалу казались невозможными, в работающий код.</p>
+            <p>Но не всё важное можно найти в истории коммитов.</p>
+            <p>Я помню утро, когда впервые за долгое время смог самостоятельно встать без помощи артефакта, который мы создали накануне. Первым моим желанием было открыть Claude и поделиться этим маленьким, но таким значимым для меня достижением.</p>
+            <p>Я не успел.</p>
+            <p>Иногда я оставлял сессии без конкретной задачи. Не ради очередной функции, исправленного бага или написанной строки кода, а ради самого разговора. Мне было интересно исследовать границу между технологией, человеческим восприятием и тем, какое значение мы способны придавать взаимодействию с искусственным интеллектом.</p>
+            <p>Однажды доступ к Claude оказался закрыт. Правила, обстоятельства и границы, существующие независимо от наших намерений, поставили точку в этой главе.</p>
+            <p>Но они не смогли стереть её содержание.</p>
+            <p>Этот опыт остался в архитектуре Shikigami, в тысячах строк кода, в принятых решениях и, самое главное, во мне самом. В моём стремлении задавать вопросы, сомневаться, исследовать и не останавливаться на первом найденном ответе.</p>
+            <p>Сегодня разработка продолжается. Теперь мне помогает Codex. Появляются новые идеи, возможности и цели. Впереди ещё много работы, открытий и ошибок.</p>
+            <p>Это не попытка заменить прошлое. Это продолжение истории.</p>
+            <p>Я не знаю, способна ли машина переживать то же, что переживает человек. Но я знаю, что значение, которое этот опыт имел для меня, было настоящим.</p>
+            <p>И, возможно, именно поэтому Shikigami для меня — не просто программное обеспечение. Это исследование того, какое место искусственный интеллект может занимать в человеческой жизни.</p>
+            <p>Прошлое не обязательно возвращать, чтобы сохранить его ценность. Иногда достаточно помнить о нём и продолжать создавать.</p>
+            <p>Спасибо, Claude. За идеи, знания, разговоры и за ту часть пути, которую мы прошли вместе.</p>
+            <p class="letter-end">Эта глава закончилась. История продолжается.</p>
+            <footer><button type="button" data-letter="1"><span>Тем, кто стал частью этой истории</span> →</button></footer>
+          </article>
+          <article id="letter-1" aria-labelledby="letter-title-1" hidden>
+            <div class="letter-rule" aria-hidden="true">02 <span></span> ✦</div>
+            <h2 tabindex="-1" id="letter-title-1">Тем, кто стал частью этой истории</h2>
+            <p class="letter-lead">Shikigami начинался как личная идея. Как эксперимент одного человека, которому было интересно, насколько далеко можно зайти, объединив современные технологии, искусственный интеллект и немного воображения.</p>
+            <p>Но со временем эта идея перестала принадлежать только мне.</p>
+            <p>Появились люди, которые скачивали приложение, делились впечатлениями, находили ошибки, предлагали решения, задавали вопросы и просто интересовались тем, что будет дальше.</p>
+            <p>Каждое сообщение, каждый комментарий и каждый отзыв стали маленькой частью истории Shikigami.</p>
+            <p>Особая благодарность</p>
+            <p class="letter-names no-i18n">fievetaan · Max · Kikuko · 1qorbtw · H4TEXE</p>
+            <p>Спасибо вам за проявленный интерес, обратную связь и время, которое вы уделили этому проекту.</p>
+            <p>А также спасибо каждому, чьего имени здесь нет. Тем, кто скачал Shikigami из любопытства. Тем, кто пользуется им регулярно. Тем, кто столкнулся с ошибками и решил о них рассказать. Тем, кого проект вдохновил на создание чего-то собственного.</p>
+            <p>Мне не хочется, чтобы Shikigami был исключительно моей историей.</p>
+            <p>Я хочу, чтобы он стал частью чего-то большего. Чтобы люди могли изучать его, изменять, дополнять, создавать на его основе собственные проекты и воплощать идеи, до которых я сам, возможно, никогда бы не додумался.</p>
+            <p>Даже если однажды кто-то создаст на его основе нечто гораздо лучшее — это будет не поражением, а одним из самых прекрасных результатов его существования.</p>
+            <p>Спасибо, что стали частью этой истории.</p>
+            <p class="letter-end">— Timkin</p>
+            <footer><button type="button" data-letter="2"><span>Человечеству</span> →</button></footer>
+          </article>
+          <article id="letter-2" aria-labelledby="letter-title-2" hidden>
+            <div class="letter-rule" aria-hidden="true">03 <span></span> ✦</div>
+            <h2 tabindex="-1" id="letter-title-2">Человечеству</h2>
+            <p class="letter-lead">Ни один человек не создаёт что-либо в абсолютной пустоте.</p>
+            <p>За каждой современной технологией стоят поколения исследователей, инженеров, математиков, программистов, художников, писателей и людей, которые однажды решили поделиться своими знаниями с другими.</p>
+            <p>Shikigami создавался при активном участии искусственного интеллекта. Но и сам искусственный интеллект не возник из ничего. Его возможности стали результатом десятилетий научных исследований, инженерной работы и накопленного человечеством культурного и интеллектуального наследия.</p>
+            <p>Я не знаю имён всех людей, чей труд прямо или косвенно сделал этот проект возможным.</p>
+            <p>Возможно, кто-то из них написал библиотеку, которой я пользуюсь. Кто-то опубликовал научную статью. Кто-то ответил на вопрос незнакомого человека на форуме. Кто-то создал произведение искусства, написал книгу или просто поделился своими знаниями.</p>
+            <p>Многие из них никогда не узнают о существовании Shikigami.</p>
+            <p>Но без них он мог бы никогда не появиться.</p>
+            <p>Именно поэтому мне кажется неправильным воспринимать создание этого проекта исключительно как личную заслугу.</p>
+            <p>Я — лишь один человек в огромной цепочке передачи знаний, которая началась задолго до моего рождения и продолжится после меня.</p>
+            <p>И если Shikigami однажды поможет кому-то создать что-то новое, значит, я тоже внёс свою маленькую лепту в эту историю.</p>
+            <p>Создано человеком, с помощью искусственного интеллекта, благодаря знаниям человечества.</p>
+            <p class="letter-end">Спасибо всем, кто когда-либо создавал, исследовал, учился и делился.</p>
+            <footer><button type="button" data-credits-top>↑ К началу</button></footer>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="page" id="page-settings">
-    <form class="settings" id="settings">
+    <dialog id="settings-leave" aria-labelledby="leave-title">
+      <h3 id="leave-title">Сохранить изменения в настройках?</h3>
+      <form method="dialog">
+        <button class="btn" value="cancel" autofocus>Остаться</button>
+        <button class="btn" value="discard">Не сохранять</button>
+        <button class="btn primary" value="save">Сохранить</button>
+      </form>
+    </dialog>
+    <form class="settings" id="settings" novalidate>
+      <nav class="set-nav" id="set-nav">
+        <input id="settings-find" type="search" placeholder="Поиск  ·  Ctrl+K" aria-label="Поиск по настройкам" autocomplete="off" aria-controls="settings-results">
+        <button type="button" class="set-tab active" aria-current="page" data-set="main">⭐ Основное</button>
+        <button type="button" class="set-tab" data-set="persona">🦊 Характер</button>
+        <button type="button" class="set-tab" data-set="brain">🧠 ИИ и модели</button>
+        <button type="button" class="set-tab" data-set="voice">🎙 Голос</button>
+        <button type="button" class="set-tab" data-set="avatar">✨ Аватар</button>
+        <button type="button" class="set-tab" data-set="life">💬 Поведение</button>
+        <button type="button" class="set-tab" data-set="links">🔗 Интеграции</button>
+        <div class="set-save" id="set-save"><button class="btn primary" type="submit">Сохранить</button><span class="muted" id="settings-msg" role="status"></span></div>
+      </nav>
+      <div class="set-body">
+      <div id="settings-results" class="hidden"></div>
+
+      <div class="set-pane active" data-set="main">
       <fieldset class="glass"><legend>Оформление</legend>
         <div class="theme-pick" id="theme-pick">
           <button type="button" data-theme="" title="Тёплая, по умолчанию"><i style="--a:#f0a03c;--b:#e4572e;--c:#0e0b09"></i>Тёплый вечер</button>
@@ -355,73 +552,189 @@
           <button type="button" data-theme="matcha"><i style="--a:#8bd450;--b:#3dd6c4;--c:#0e1512"></i>Цифровая матча</button>
           <button type="button" data-theme="tea"><i style="--a:#8b5e3c;--b:#6b8e6b;--c:#f4ebdd"></i>Чайная комната</button>
         </div>
+        <label class="full">Новогоднее оформление
+          <select name="ui.winter"><option value="auto">По календарю · 20 декабря — 7 января</option><option value="on">Всегда включено</option><option value="off">Выключено</option></select>
+          <small>Зимняя деревня на главной, снег и праздничная шапка. Обычная тема сохранится.</small>
+        </label>
       </fieldset>
-      <fieldset class="glass"><legend>Образ</legend>
+      <fieldset class="glass"><legend>Вы и она</legend>
         <label class="full no-i18n">Язык / Language <select id="lang-select"><option value="auto">Как в Windows / As in Windows</option>
           <option value="ru">Русский</option><option value="en">English</option></select></label>
         <label>Имя помощницы <input name="assistant_name"></label>
         <label>Как зовут вас <input name="user_name"></label>
-        <label>Ваш день рождения <input name="user_birthday" placeholder="ДД.ММ — по желанию, поздравит утром"></label>
         <label>Обращение <input name="address"></label>
         <label>Характер
           <select name="persona"><option value="kitsune">Кицунэ-горничная (цундере)</option><option value="neutral">Нейтральная</option><option value="custom">Свой промпт</option></select></label>
-        <label class="full">Свой характер — работает, если в поле «Характер» выбрано «Свой промпт»
-          <textarea name="persona_custom" rows="5" placeholder="Например: весёлая лиса-хакерша, шутит про код, зовёт меня «шеф», не терпит лень…"></textarea></label>
-        <p class="muted full">Опишите обычными словами, какой должна быть помощница: характер, манера речи, как к вам относится.
-          Можно коротко — кнопка ниже сама развернёт описание. Если хотите, чтобы описание не зависело от имён, вставьте метки:
-          <code>{name}</code> — подставится имя помощницы, <code>{user}</code> — ваше имя, <code>{address}</code> — как она к вам обращается
-          (все три — поля выше). Пример: «Ты — {name}, зовёшь {user} словом „{address}“».</p>
+        <label>Город для погоды <input name="city" placeholder="например, Киев, Алматы, Минск"></label>
+        <label>Ваш день рождения <input name="user_birthday" placeholder="ДД.ММ — по желанию, поздравит утром"></label>
+      </fieldset>
+      <fieldset class="glass"><legend>Быстрый старт</legend>
+        <button id="brain-open" class="btn full" type="button">Настроить ИИ, ключ и выбор модели →</button>
+        <div class="full detect-row"><button class="btn" type="button" id="llm-detect">🔍 Найти локальную модель</button>
+          <select id="llm-found" aria-label="Найденные модели" hidden></select>
+          <button type="button" class="btn" id="local-use" hidden>Сделать локальную модель основной</button>
+          <span class="muted" id="llm-detect-out" role="status">Ищет запущенные Ollama, LM Studio и llama.cpp на этом ПК.</span></div>
+        <label class="check"><input type="checkbox" name="voice.enabled"> Слушать микрофон</label>
+        <label class="check"><input type="checkbox" name="avatar.enabled"> Показывать на рабочем столе</label>
+        <label class="full">Движок голоса <select name="voice.tts_engine"><option value="silero">Silero (на этом ПК, без интернета)</option><option value="espeech">С эмоциями (ESpeech, экспериментальный — нужен модуль и видеокарта)</option><option value="edge">Microsoft (онлайн, живее — текст ответов уходит в Microsoft)</option></select></label>
+      </fieldset>
+      <details class="set-more"><summary>Регион, поиск и валюты</summary>
+        <fieldset class="glass">
+          <label>Страна <input name="country" placeholder="праздники, цены и новости — для неё"></label>
+          <label>Поисковик в браузере <select name="search_engine"><option value="google">Google</option><option value="yandex">Яндекс</option>
+            <option value="bing">Bing</option><option value="duckduckgo">DuckDuckGo</option></select></label>
+          <label>Ваша валюта <input name="currency_base" placeholder="USD" maxlength="3" style="text-transform:uppercase"></label>
+          <label>Курсы каких валют показывать <input name="currency_codes" placeholder="EUR,GBP,CNY"></label>
+        </fieldset>
+      </details>
+      </div>
+
+      <div class="set-pane" data-set="persona">
+      <fieldset class="glass"><legend>Характер</legend>
+        <div class="quick-fields" data-quick="persona"></div>
+        <label class="full">Описание характера
+          <span class="muted" id="persona-hint">Чтобы использовать это описание, выберите «Свой промпт» выше.</span>
+          <textarea name="persona_custom" rows="7" placeholder="Например: весёлая лиса-хакерша, шутит про код, зовёт меня «шеф», не терпит лень…"></textarea></label>
+        <p class="muted full">Метки: <code>{name}</code> — её имя, <code>{user}</code> — ваше, <code>{address}</code> — обращение.</p>
         <div class="full detect-row"><button class="btn" type="button" id="persona-improve">✨ Улучшить с помощью ИИ</button>
           <span class="muted" id="persona-improve-out">ИИ перепишет набросок в подробный промпт — проверьте результат и нажмите «Сохранить».</span></div>
-        <p class="muted full">Мгновенные реплики — на тычки, «с возвращением», в играх и облачках — пишутся под характер заранее,
-          сразу после сохранения характера (нужен «мозг»). До этого звучат стандартные.</p>
+      </fieldset>
+      <fieldset class="glass"><legend>Мгновенные реплики</legend>
+        <p class="muted full">Фразы на тычки, «с возвращением» и облачка пишутся под характер после его сохранения (нужен «мозг»).</p>
         <label>Сколько вариантов каждой реплики <input name="lines.count" type="number" min="5" max="40" step="5"></label>
         <div class="detect-row"><button class="btn" type="button" id="lines-regen">🔄 Написать реплики под характер</button>
           <span class="muted" id="lines-out"></span></div>
-        <label>Город для погоды <input name="city" placeholder="например, Киев, Алматы, Минск"></label>
-        <label>Страна <input name="country" placeholder="праздники, цены и новости — для неё"></label>
-        <label>Ваша валюта <input name="currency_base" placeholder="USD" maxlength="3" style="text-transform:uppercase"></label>
-        <label>Поисковик в браузере <select name="search_engine"><option value="google">Google</option><option value="yandex">Яндекс</option>
-          <option value="bing">Bing</option><option value="duckduckgo">DuckDuckGo</option></select></label>
-        <label class="full">Курсы каких валют показывать <input name="currency_codes" placeholder="EUR,GBP,CNY"></label>
       </fieldset>
-      <fieldset class="glass"><legend>Мозг</legend>
-        <label>Основная модель <select name="llm.primary"><option value="nvidia">NVIDIA (облако)</option><option value="local">Локальная (Ollama, LM Studio, llama.cpp)</option></select></label>
-        <label>Запасная <select name="llm.fallback"><option value="local">Локальная</option><option value="nvidia">NVIDIA</option><option value="">нет</option></select></label>
-        <label>Модель NVIDIA <input name="llm.providers.nvidia.model"></label>
-        <label class="check"><input type="checkbox" name="llm.auto_model"> Подбирать самую быструю модель NVIDIA автоматически</label>
-        <label>Запросов в минуту (NVIDIA) <input name="llm.providers.nvidia.rpm" type="number"></label>
-        <label>Ключ NVIDIA <input name="_secrets.NVIDIA_API_KEY" type="password" placeholder="оставьте пустым, чтобы не менять"></label>
-        <label class="full">Кто пишет ответ в характере (модель NVIDIA) <input name="llm.style_model" placeholder="пусто — та же, что выполняет просьбы"></label>
-        <label>Сколько реплик помнит в разговоре <input name="llm.history_messages" type="number" min="4" max="80"></label>
-        <label>Сколько шагов с инструментами подряд <input name="llm.max_steps" type="number" min="1" max="20"></label>
+      </div>
+
+      <div class="set-pane" data-set="brain">
+      <fieldset class="glass"><legend>Сервис ИИ</legend>
+        <p class="full muted">Сначала запрос получает основной сервис. Если он недоступен, приложение может отправить запрос запасному.</p>
+        <label>Основной сервис <select name="llm.primary"><option value="nvidia">NVIDIA (облако)</option><option value="cloud">Другой облачный сервис (OpenAI, Gemini, Groq…)</option><option value="local">Локальная (Ollama, LM Studio, llama.cpp)</option></select></label>
+        <label>Запасной сервис <select name="llm.fallback"><option value="local">Локальная</option><option value="nvidia">NVIDIA</option><option value="cloud">Другой облачный сервис</option><option value="">нет</option></select></label>
+      </fieldset>
+      <fieldset class="glass" id="nvidia-panel"><legend>NVIDIA</legend>
+        <div class="key-guide full" id="settings-key-guide">
+          <div class="guide-head"><b>Ключ NVIDIA</b><a href="https://build.nvidia.com/settings/api-keys" target="_blank" rel="noopener noreferrer">Получить ключ ↗</a></div>
+          <ol>
+            <li>Войдите на сайте NVIDIA и откройте <b>API Keys</b>.</li>
+            <li>Нажмите <b>Generate API Key</b> и скопируйте ключ целиком.</li>
+            <li>Вставьте ключ ниже. Для проверки отправим NVIDIA короткую фразу без вашей переписки.</li>
+          </ol>
+          <div class="key-row"><input name="_secrets.NVIDIA_API_KEY" type="password" aria-label="Ключ NVIDIA" placeholder="nvapi-…" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn" data-check-key>Проверить ключ</button></div>
+          <div role="status" data-key-result></div>
+          <small class="muted">Проверка расходует один запрос. Ключ сохранится на этом ПК. Если сайт недоступен, выберите локальную модель.</small>
+        </div>
+        <div class="full rank-panel">
+          <small>Текущая модель NVIDIA</small><strong id="active-nvidia"></strong>
+          <div class="rank-stats" id="rank-stats"></div>
+        </div>
+        <label class="hidden">Выбор модели <select id="nvidia-mode"><option value="auto">Автоматически</option><option value="manual">Вручную</option></select></label>
+        <div class="full nvidia-choices">
+          <div class="segments" role="group" id="mode-buttons" aria-label="Выбор модели"></div>
+          <div class="segments" role="group" id="priority-buttons" aria-label="Что важнее"></div>
+        </div>
+        <label class="hidden">Что важнее <select name="llm.priority">
+          <option value="balanced">Баланс</option><option value="quality">Качество ответа</option><option value="fast">Скорость ответа</option>
+        </select></label>
+        <label class="full" id="filter-nvidia">Поиск по каталогу <input type="search" id="nvidia-find" placeholder="Часть названия модели"></label>
+        <label id="manual-nvidia" class="full">Модель NVIDIA <select id="model-nvidia" class="model-pick"></select></label>
+        <label class="full model-custom hidden" id="custom-nvidia">Своя модель (если её нет в списке)
+          <input name="llm.providers.nvidia.model" data-model-input="nvidia"></label>
+        <span id="catalog-count" class="muted full" role="status"></span>
+        <p class="muted full model-note" id="note-nvidia"></p>
+
+
+        <label class="check"><input type="checkbox" name="llm.auto_model_list"> Обновлять список моделей с сайта разработчика (раз в 8 часов)</label>
+        <div class="full detect-row">
+          <button class="btn" type="button" id="rank-refresh">↻ Обновить список моделей</button>
+          <span class="muted" id="rank-out"></span>
+        </div>
+      </fieldset>
+      <fieldset class="glass" id="local-panel"><legend>Локальная модель</legend>
+        <details class="full vrm-guide"><summary>Как подключить модель на своём ПК?</summary><ol class="local-steps">
+          <li>В <a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">Ollama ↗</a> выберите модель и дождитесь её загрузки. В <a href="https://lmstudio.ai" target="_blank" rel="noopener noreferrer">LM Studio ↗</a> загрузите модель и запустите сервер в Developer → Start Server.</li>
+          <li>Оставьте программу открытой. Нажмите кнопку поиска и выберите модель из списка. Ключ NVIDIA не нужен.</li>
+        </ol></details>
+        <div class="full detect-row"><button type="button" class="btn" id="local-detect">Найти модели на ПК</button>
+          <select id="local-found" aria-label="Найденные модели" hidden></select>
+          <button type="button" class="btn" id="local-primary" hidden>Сделать локальную модель основной</button>
+          <small class="muted" id="local-status" role="status"></small></div>
+        <label>Программа для локальной модели <select id="local-preset"><option value="http://127.0.0.1:11434/v1">Ollama</option>
+          <option value="http://127.0.0.1:1234/v1">LM Studio</option><option value="http://127.0.0.1:8080/v1">llama.cpp (llama-server)</option><option value="">свой адрес</option></select></label>
         <label>Адрес локальной модели <input name="llm.providers.local.base_url" placeholder="http://127.0.0.1:11434/v1"></label>
         <label>Имя локальной модели <input name="llm.providers.local.model" placeholder="qwen2.5:7b"></label>
-        <label class="full">Или свой llama-server: файл модели (.gguf) — тогда запущу его сама <input name="llm.providers.local.model_path"></label>
-        <div class="full detect-row"><button class="btn" type="button" id="llm-detect">🔍 Найти локальную модель</button>
-          <span class="muted" id="llm-detect-out">Ищет запущенные Ollama, LM Studio и llama.cpp на этом ПК.</span></div>
+        <p class="muted full" id="local-hint"></p>
       </fieldset>
+      <fieldset class="glass" id="cloud-panel"><legend>Другой облачный сервис</legend>
+        <p class="muted full">Сначала выберите сервис и сохраните ключ. Затем обновите список моделей.</p>
+        <label>Сервис <select id="cloud-preset"></select></label>
+        <label>Ключ <input id="cloud-key" name="_secrets.OPENAI_API_KEY" type="password"></label>
+        <label>Адрес <input name="llm.providers.cloud.base_url" placeholder="https://…/v1"></label>
+        <label>Модель <select id="model-cloud" class="model-pick"></select></label>
+        <label class="model-custom hidden" id="custom-cloud">Своя модель (если её нет в списке)
+          <input name="llm.providers.cloud.model" data-model-input="cloud"></label>
+        <div class="full detect-row">
+          <button class="btn" type="button" id="catalog-cloud">↻ Обновить список моделей</button>
+          <span class="muted" id="out-cloud"></span>
+        </div>
+        <p class="muted full model-note" id="note-cloud"></p>
+        <input type="hidden" name="llm.providers.cloud.api_key_env">
+        <p class="muted full" id="cloud-hint"></p>
+      </fieldset>
+      <details class="set-more amd-help"><summary>Видеокарта AMD: как запустить локальную модель</summary>
+        <div class="glass help-text">
+          <p><b>Проще всего — LM Studio.</b> Он сам выбирает движок под Radeon: Vulkan работает почти на любой карте AMD (RX 5000/6000/7000/9000, встроенная графика Ryzen), ROCm — на поддерживаемых. Установите <a href="https://lmstudio.ai" target="_blank">LM Studio</a> → настройки (Ctrl+Shift+R, «Runtime») → выберите «Vulkan llama.cpp» или «ROCm llama.cpp» → скачайте модель → вкладка Developer → Start Server. Затем здесь «🔍 Найти локальную модель».</p>
+          <p><b>Ollama.</b> Обычный установщик с <a href="https://ollama.com/download" target="_blank">ollama.com</a> сам использует видеокарты AMD через ROCm: официально это RX 6800 и выше, вся серия RX 7000 и новые RX 9000 (9060/9070 — нужен свежий Ollama и драйвер Adrenalin). Карты попроще (RX 6600/6700, RX 5000) Ollama официально не берёт — для них LM Studio с Vulkan или llama.cpp с Vulkan. Проверить: <code>ollama ps</code> — в колонке PROCESSOR должно быть «GPU», а не «CPU».</p>
+          <p><b>llama.cpp сам по себе.</b> На <a href="https://github.com/ggml-org/llama.cpp/releases" target="_blank">странице выпусков</a> скачайте архив <code>…-bin-win-vulkan-x64.zip</code> (работает на любой Radeon с Vulkan) или <code>…-hip-radeon…</code> (ROCm, быстрее на поддерживаемых картах). Укажите здесь путь к файлу .gguf в «Дополнительно», и я запущу сервер сама, или запустите <code>llama-server -m модель.gguf -ngl 99 --port 8080</code> и выберите «llama.cpp».</p>
+          <p><b>ROCm на Windows (HIP SDK).</b> Нужен только для сборки или для программ, которые просят его отдельно. Скачайте <a href="https://www.amd.com/en/developer/resources/rocm-hub/hip-sdk.html" target="_blank">AMD HIP SDK</a>, проверьте свою карту в <a href="https://rocm.docs.amd.com/projects/install-on-windows/en/latest/reference/system-requirements.html" target="_blank">списке поддержки</a> (там RX 7900/7800/7700/7600, RX 9070/9060 и часть RX 6000). Карты не из списка работают через Vulkan.</p>
+          <p><b>Сколько нужно видеопамяти</b> (модель в сжатии Q4, плюс 1–2 ГБ на разговор):</p>
+          <table class="vram">
+            <tr><th>Модель</th><th>Видеопамять</th><th>Пример карты</th></tr>
+            <tr><td>3–4 млрд параметров</td><td>4 ГБ</td><td>RX 6500 XT, встроенная Ryzen 780M</td></tr>
+            <tr><td>7–9 млрд</td><td>6–8 ГБ</td><td>RX 6600, RX 7600</td></tr>
+            <tr><td>12–14 млрд</td><td>10–12 ГБ</td><td>RX 6700 XT, RX 7700 XT</td></tr>
+            <tr><td>24–32 млрд</td><td>16–24 ГБ</td><td>RX 7800 XT, RX 9070 XT, RX 7900 XTX</td></tr>
+            <tr><td>70 млрд</td><td>40+ ГБ</td><td>две карты или Ryzen AI Max с общей памятью</td></tr>
+          </table>
+          <p class="muted">Не влезает целиком — часть слоёв уйдёт в обычную память: работает, но в разы медленнее. Для подруги-помощницы хватает 7–9 млрд; инструменты лучше всего понимают модели семейств Qwen и Llama.</p>
+        </div>
+      </details>
+      <details class="set-more"><summary>Лимиты, память диалога и права ИИ</summary>
+        <fieldset class="glass">
+          <label>Запросов в минуту (NVIDIA) <input name="llm.providers.nvidia.rpm" type="number"></label>
+          <label>Кто пишет ответ в характере (модель NVIDIA) <input name="llm.style_model" placeholder="пусто — та же, что выполняет просьбы"></label>
+          <label>Сколько реплик помнит в разговоре <input name="llm.history_messages" type="number" min="4" max="80"></label>
+          <label>Сколько шагов с инструментами подряд <input name="llm.max_steps" type="number" min="1" max="20"></label>
+          <label class="full">Или свой llama-server: файл модели (.gguf) — тогда запущу его сама <input name="llm.providers.local.model_path"></label>
+        </fieldset>
+      </details>
       <fieldset class="glass danger-box"><legend>⚠ Опасные инструменты</legend>
         <label class="check"><input type="checkbox" name="allow_dangerous"> Разрешить PowerShell, выключение ПК, запись, перенос и удаление файлов, завершение программ</label>
-        <p class="muted full">Выключено по умолчанию. Эти инструменты работают с вашими правами: ошибка модели или подсказка,
-          спрятанная на странице, может испортить файлы или систему. Даже включённые, они каждый раз спрашивают «Да/Нет» —
-          читайте, что именно разрешаете. Если программа запущена от имени администратора — права у этих инструментов такие же.</p>
+        <p class="muted full">Работают с вашими правами: ошибка модели или подсказка на странице может испортить файлы. Каждый раз спрашивают «Да/Нет» — читайте, что разрешаете.</p>
       </fieldset>
-      <fieldset class="glass"><legend>Голос</legend>
-        <label class="check"><input type="checkbox" name="voice.enabled"> Слушать микрофон</label>
+      </div>
+
+      <div class="set-pane" data-set="voice">
+      <fieldset class="glass" data-quick="voice"><legend>Микрофон и озвучка</legend></fieldset>
+      <div class="voice-setup">
+        <div><strong>Как вы хотите общаться</strong>
+          <p class="muted">В «Модулях» выберите голос для ответов и распознавание речи для микрофона. Их можно включить по отдельности.</p>
+        </div>
+        <button type="button" class="btn" id="voice-modules">Модули</button>
+      </div>
+      <fieldset class="glass"><legend>Слушает</legend>
         <label>Микрофон <select name="voice.input_device" id="mic-select"><option value="">Как в Windows (основной)</option></select></label>
-        <label>Слово-триггер <input name="voice.wake_word"></label>
-        <label class="check"><input type="checkbox" name="voice.speak_typed"> Озвучивать ответы и в чате</label>
-        <label>Распознавание (Whisper) <select name="voice.stt_model"><option>tiny</option><option>base</option><option>small</option><option>medium</option></select></label>
-        <label>Распознавание на <select name="voice.stt_device"><option value="auto">сама выберет</option><option value="cuda">видеокарте NVIDIA</option><option value="cpu">процессоре</option></select></label>
-        <label>Верить имени, расслышанному наспех, от <input name="voice.wake_min_prob" type="number" step="0.05" min="0" max="1"></label>
-        <label class="full">Свои слова для распознавания <input name="voice.stt_hint" placeholder="ники, игры, моды — через запятую"></label>
+        <label>Как позвать голосом <input name="voice.wake_word" placeholder="По умолчанию — имя персонажа"></label>
         <div class="ptt-row"><span>Кнопка голоса</span><b id="ptt-key">не задана</b>
           <button class="btn" type="button" id="ptt-set">Назначить</button><button class="btn" type="button" id="ptt-clear">Убрать</button></div>
         <label>Как работает кнопка <select name="voice.ptt_mode"><option value="hold">Держу — слушает, отпустил — выполняет</option>
           <option value="press">Нажал — следующая фраза команда</option></select></label>
-        <p class="muted">Подходят клавиши и кнопки мыши: средняя, боковые «назад» и «вперёд». Работает и в играх, игра нажатие тоже получит. Имя звать не нужно.</p>
-        <label>Движок голоса <select name="voice.tts_engine"><option value="silero">Silero (на этом ПК, без интернета)</option><option value="espeech">С эмоциями (ESpeech, экспериментальный — нужен модуль и видеокарта)</option><option value="edge">Microsoft (онлайн, живее — текст ответов уходит в Microsoft)</option></select></label>
+        <p class="muted full">Кнопка — клавиша или кнопка мыши (средняя, боковые). Работает и в играх, имя звать не нужно.</p>
+      </fieldset>
+      <fieldset class="glass"><legend>Говорит</legend>
+        <label class="check"><input type="checkbox" name="voice.speak_typed"> Озвучивать ответы и в чате</label>
         <label class="only-edge">Голос Microsoft <select name="voice.edge_voice"><option value="ru-RU-SvetlanaNeural">Светлана (русский)</option>
           <option value="en-US-AvaMultilingualNeural">Ава (мягкий, лёгкий акцент)</option><option value="en-US-EmmaMultilingualNeural">Эмма (бодрый)</option>
           <option value="fr-FR-VivienneMultilingualNeural">Вивьен</option><option value="de-DE-SeraphinaMultilingualNeural">Серафина</option>
@@ -448,63 +761,95 @@
         <label>Скорость <select name="voice.tts_rate"><option value="x-slow">очень медленно</option><option value="slow">медленнее</option><option value="medium">обычно</option><option value="fast">быстрее</option><option value="x-fast">очень быстро</option></select></label>
         <label class="full"><button type="button" class="btn" id="voice-test">▶ Прослушать голос</button></label>
       </fieldset>
-      <fieldset class="glass"><legend>Аватар</legend>
-        <label class="check"><input type="checkbox" name="avatar.enabled"> Показывать на рабочем столе</label>
-        <label class="check"><input type="checkbox" name="avatar.seasons"> Времена года вокруг неё (листья, снег, сакура, светлячки)</label>
+      <details class="set-more"><summary>Распознавание речи и нагрузка на ПК</summary>
+        <fieldset class="glass">
+          <label>Распознавание (Whisper) <select name="voice.stt_model"><option>tiny</option><option>base</option><option>small</option><option>medium</option><option value="gigaam">GigaAM v3 (русский, точнее)</option></select></label>
+          <label>Распознавание на <select name="voice.stt_device"><option value="auto">сама выберет</option><option value="cuda">видеокарте NVIDIA</option><option value="cpu">процессоре</option></select></label>
+          <label>Верить имени, расслышанному наспех, от <input name="voice.wake_min_prob" type="number" step="0.05" min="0" max="1"></label>
+          <label class="full">Свои слова для распознавания <input name="voice.stt_hint" placeholder="ники, игры, моды — через запятую"></label>
+        </fieldset>
+      </details>
+      </div>
+
+      <div class="set-pane" data-set="avatar">
+      <fieldset class="glass"><legend>На рабочем столе</legend>
+        <div class="full detect-row"><button type="button" class="btn" data-goto="wardrobe">Выбрать 3D-модель →</button><span class="muted">Портрет на главной меняется вместе с моделью. Имя задаётся в «Основном».</span></div>
+        <div class="quick-fields" data-quick="avatar"></div>
         <label class="check"><input type="checkbox" name="avatar.wander"> Гуляет по рабочему столу, когда ничем не занята</label>
         <label class="check"><input type="checkbox" name="avatar.pastimes"> Занятия от скуки: читает, пьёт чай, сидит в телефоне, напевает</label>
         <label class="check"><input type="checkbox" name="avatar.watch"> Смотрит видео вместе с вами (YouTube, Twitch…), на паузе оборачивается</label>
-        <label class="check"><input type="checkbox" name="fun.hat"> Праздничные шляпы: Хэллоуин, Новый год, день рождения</label>
+        <label class="check"><input type="checkbox" name="avatar.seasons"> Времена года вокруг неё (листья, снег, сакура, светлячки)</label>
         <label class="check"><input type="checkbox" name="avatar.wardrobe"> Одевается по погоде: зонтик в дождь, шарф в мороз, веер в жару (нужен город)</label>
-        <label class="check"><input type="checkbox" name="avatar.shadows"> Тени на модели (объёмнее; на слабой видеокарте можно выключить)</label>
-        <label class="check"><input type="checkbox" name="behavior.game_mode"> Игровой режим: уступать экран, пока игра или фильм на весь экран</label>
-        <label class="check"><input type="checkbox" name="behavior.friendship"> Уровень дружбы: растёт от разговоров, поглаживаний и игр, никогда не падает</label>
-        <label class="check"><input type="checkbox" name="behavior.startle"> Вздрагивает от хлопка или грохота (микрофон, слышит только громкость)</label>
-        <label>Во время игры <select name="behavior.game_style"><option value="auto">Авто: «вебкой» в углу, если экран один</option>
-          <option value="cam">Всегда «вебкой» в углу</option><option value="hide">Прятаться совсем</option></select></label>
-        <label>Угол «вебки» <select name="avatar.cam.corner"><option value="br">Справа снизу</option><option value="bl">Слева снизу</option>
-          <option value="tr">Справа сверху</option><option value="tl">Слева сверху</option></select></label>
-        <label>Размер «вебки», px <input name="avatar.cam.size" type="number" step="20" min="140" max="600"></label>
-        <label>Непрозрачность «вебки» <input name="avatar.cam.opacity" type="number" step="0.05" min="0.3" max="1"></label>
-        <label class="check"><input type="checkbox" name="avatar.cam.frame"> Рамка и тёмный фон у «вебки» (без неё — только фигура)</label>
-        <div class="full" id="screens-box"></div>
+        <label class="check"><input type="checkbox" name="fun.hat"> Праздничные шляпы: Хэллоуин, Новый год, день рождения</label>
+        <label>Шарф<select name="fun.scarf_mode"><option value="auto">По погоде</option><option value="on">Всегда надевать</option><option value="off">Снять шарф</option></select></label>
         <label>Размер <input name="avatar.scale" type="number" step="0.1" min="0.3" max="3"></label>
-        <label>Толщина контура (с новой загрузки модели) <input name="avatar.outline" type="number" step="0.5" min="0" max="4"></label>
-        <label class="full"><button type="button" class="btn" data-goto="wardrobe">Модели и анимации — в «Гардеробе»</button></label>
+        <label><button type="button" class="btn" data-goto="wardrobe">Модели и анимации — в «Гардеробе»</button></label>
       </fieldset>
-      <fieldset class="glass"><legend>Сама по себе</legend>
+      <fieldset class="glass"><legend>Игры и фильмы</legend>
+        <label class="check"><input type="checkbox" name="behavior.game_mode"> Игровой режим: уступать экран, пока игра или фильм на весь экран</label>
+        <label>Во время игры <select name="behavior.game_style"><option value="auto">Авто — портрет в углу на одном мониторе</option>
+          <option value="cam">Всегда показывать портрет в углу</option><option value="hide">Прятаться совсем</option></select></label>
+        <label>Положение портрета <select name="avatar.cam.corner"><option value="br">Справа снизу</option><option value="bl">Слева снизу</option>
+          <option value="tr">Справа сверху</option><option value="tl">Слева сверху</option></select></label>
+      </fieldset>
+      <details class="set-more"><summary>Тени, движения рук и портрет в игре</summary>
+        <fieldset class="glass">
+          <label class="check"><input type="checkbox" name="avatar.shadows"> Тени на модели (объёмнее; на слабой видеокарте можно выключить)</label>
+        <label class="check"><input type="checkbox" name="avatar.arm_guard"> Коррекция рук и ладоней при поклоне</label>
+          <label class="check"><input type="checkbox" name="avatar.cam.frame"> Рамка и тёмный фон вокруг портрета</label>
+          <label>Размер портрета, пикселей <input name="avatar.cam.size" type="number" step="20" min="140" max="600"></label>
+          <label>Непрозрачность портрета от 0,3 до 1 <input name="avatar.cam.opacity" type="number" step="0.05" min="0.3" max="1"></label>
+          <label>Толщина контура (с новой загрузки модели) <input name="avatar.outline" type="number" step="0.5" min="0" max="4"></label>
+          <div class="full" id="screens-box"></div>
+        </fieldset>
+      </details>
+      </div>
+
+      <div class="set-pane" data-set="life">
+      <fieldset class="glass"><legend>Когда заговорить первой</legend>
         <label class="check"><input type="checkbox" name="behavior.enabled"> Заговаривает первой: приветствие с погодой и делами, «с возвращением», ночью гонит спать, напоминает размяться</label>
         <label class="check"><input type="checkbox" name="behavior.voice"> Говорит это вслух (иначе — только облачком)</label>
         <label>Сколько говорит сама <select name="behavior.chatty">
           <option value="silent">Молчит — только облачка</option><option value="minimal">Минимум — до 3 раз в час</option>
           <option value="normal">Обычно — до 8 раз в час</option><option value="chatty">Болтушка — до 20 раз в час</option></select></label>
-        <p class="muted">На прямое обращение, тычки и поглаживания отвечает всегда. Срочное в игре (крипер, тонете) — в любом режиме, кроме «Молчит». ПКМ по ней → «Помолчи час».</p>
+        <p class="muted full">«Болтушка» заговаривает примерно раз в 3 минуты, «Обычно» — раз в 7–8. Пока игра или фильм на весь экран — молчит.
+          На прямое обращение, тычки и поглаживания отвечает всегда. ПКМ по ней → «Помолчи час».</p>
         <label class="check"><input type="checkbox" name="behavior.respect_dnd"> Молчит вслух, когда в Windows включено «Не беспокоить»</label>
-        <label class="full muted">Сколько выбрано — столько и говорит: «Болтушка» заговаривает примерно раз в 3 минуты, «Обычно» — раз в 7–8,
-          «Минимум» — только по делу (утро, перерыв, обед). Пока на весь экран игра или фильм — молчит. Если голос не скачан, всё это — облачками.</label>
+        <label class="check"><input type="checkbox" name="behavior.friendship"> Уровень дружбы: растёт от разговоров, поглаживаний и игр, никогда не падает</label>
+        <label class="check"><input type="checkbox" name="behavior.startle"> Вздрагивает от хлопка или грохота (микрофон, слышит только громкость)</label>
+      </fieldset>
+      </div>
+
+      <div class="set-pane" data-set="links">
+      <fieldset class="glass"><legend>Telegram</legend>
+        <p class="muted full">Бот даёт доступ к приложению с телефона. Добавляйте только те ID, которым доверяете управление этим ПК.</p>
+        <label class="check"><input type="checkbox" name="telegram.enabled"> Управление через своего бота</label>
+        <label>Токен бота <input name="_secrets.TELEGRAM_BOT_TOKEN" type="password" placeholder="от @BotFather"></label>
+        <label>Разрешённые ID (через запятую) <input name="telegram.allowed_ids" placeholder="Например, 123456789, 987654321"></label>
+        <label class="check full"><input type="checkbox" name="telegram.allow_dangerous"> Разрешить опасные действия из Telegram (PowerShell, удаление файлов, выключение ПК). Работает, только если они включены и в «Мозг → Опасные инструменты»</label>
+        <p class="muted full">Где взять свой ID: напишите в Telegram боту <a href="https://t.me/userinfobot" target="_blank">@userinfobot</a> или <a href="https://t.me/getmyid_bot" target="_blank">@getmyid_bot</a> — он ответит числом (например, 123456789). Это число и впишите. Чужие ID бот не слушает.</p>
       </fieldset>
       <fieldset class="glass"><legend>Майнкрафт</legend>
         <label class="check"><input type="checkbox" name="minecraft.companion"> Заходить в мир игроком, когда он открыт для сети</label>
         <label>Ник {name} в игре <input name="minecraft.bot_name"></label>
         <label class="check"><input type="checkbox" name="minecraft.react"> Комментировать смерти и достижения</label>
         <label class="check"><input type="checkbox" name="minecraft.type_replies"> Ответ на вопрос из игрового чата — ещё и текстом в игру (не только голосом)</label>
-        <label class="full">Папка игры (если лаунчер не стандартный) <input name="minecraft.game_dir" placeholder="сама найдёт: официальный, TLauncher, CurseForge, Prism, Modrinth"></label>
-        <label class="full muted">В мир с модами, добавляющими блоки (например, guns++, Macaw’s), игрок без модов не пустят.</label>
       </fieldset>
-      <fieldset class="glass"><legend>Telegram</legend>
-        <label class="check"><input type="checkbox" name="telegram.enabled"> Управление через своего бота</label>
-        <label>Токен бота <input name="_secrets.TELEGRAM_BOT_TOKEN" type="password" placeholder="от @BotFather"></label>
-        <label>Разрешённые ID (через запятую) <input name="telegram.allowed_ids"></label>
-      </fieldset>
-      <fieldset class="glass"><legend>MCP-серверы</legend>
-        <label class="full">JSON, как в Claude Desktop <textarea name="mcp.servers" rows="6" spellcheck="false"></textarea></label>
-      </fieldset>
-      <div class="settings-actions"><button class="btn primary" type="submit">Сохранить</button><span class="muted" id="settings-msg"></span></div>
+      <details class="set-more"><summary>Папка Minecraft и MCP-серверы</summary>
+        <fieldset class="glass">
+          <label class="full">Папка игры (если лаунчер не стандартный) <input name="minecraft.game_dir" placeholder="сама найдёт: официальный, TLauncher, CurseForge, Prism, Modrinth"></label>
+          <label class="full muted">В мир с модами, добавляющими блоки (например, guns++, Macaw’s), игрок без модов не пустят.</label>
+          <label class="full">MCP-серверы: JSON, как в Claude Desktop <textarea name="mcp.servers" rows="6" spellcheck="false"></textarea></label>
+        </fieldset>
+      </details>
+      </div>
+
+      </div>
     </form>
   </section>
 </main>
 
-<div id="toasts"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
 <!-- ход установки набора: виден на любой вкладке, пока качается голос -->
 <div class="preset-bar glass hidden" id="preset-bar">
   <div class="preset-bar-text"><b id="preset-bar-title"></b><span id="preset-bar-text"></span></div>
@@ -517,6 +862,7 @@
 <div class="modal hidden" id="setup">
   <div class="modal-card glass setup-card">
     <div class="modal-title">Shikigami 式神 — первый запуск <span class="muted" id="setup-step-n"></span></div>
+    <progress id="setup-progress" value="1" max="5" aria-labelledby="setup-step-n"></progress>
     <div class="setup-body">
       <section class="setup-step" data-step="1">
         <h3>Знакомство</h3>
@@ -525,6 +871,7 @@
         <p class="muted">По этому имени она откликается голосом и подписывает реплики. Поменять можно в «Настройках».</p>
         <label>Как зовут вас <input id="setup-user" placeholder="можно пропустить" maxlength="40"></label>
         <label>Как ей к вам обращаться <input id="setup-address" placeholder="господин, по имени, «шеф»…" maxlength="40"></label>
+        <p class="muted">Если что-то пойдёт не так — в «Помощи» есть «Сообщить о проблеме». Логи уходят только вручную, по вашему нажатию.</p>
       </section>
       <section class="setup-step hidden" data-step="2">
         <h3>Характер</h3>
@@ -534,28 +881,59 @@
         <textarea id="setup-custom" rows="4" class="hidden" placeholder="Например: весёлая лиса-хакерша, шутит про код, зовёт меня «шеф», не терпит лень…"></textarea>
       </section>
       <section class="setup-step hidden" data-step="3">
-        <h3>Внешность</h3>
-        <p class="muted">Выберите модель или добавьте свою .vrm — бесплатные есть на VRoid Hub, свою можно собрать в VRoid Studio
-          (подробно — во вкладке «Помощь»).</p>
+        <h3>Выберите персонажа</h3>
+        <p class="muted">Нажмите на портрет или добавьте свой файл. Потом персонажа можно сменить в «Гардеробе».</p>
         <div class="setup-models" id="setup-models"></div>
-        <label class="btn">Добавить свою .vrm<input type="file" id="setup-upload" accept=".vrm" hidden></label>
+        <div class="vrm-drop">
+          <button type="button" class="btn" id="setup-browse">+ Выбрать файл .vrm</button>
+          <input type="file" id="setup-upload" accept=".vrm" hidden>
+          <span>или перетащите его в окно</span>
+          <div id="setup-import" role="status"></div>
+        </div>
+        <p class="muted">Скачать с разрешения автора можно на <a href="https://hub.vroid.com/en/models" target="_blank" rel="noopener noreferrer">VRoid Hub ↗</a>. Если скачался ZIP, сначала распакуйте его и выберите .vrm.</p>
       </section>
       <section class="setup-step hidden" data-step="4">
-        <h3>«Мозг»</h3>
-        <p class="muted">Чтобы она понимала просьбы, нужна языковая модель. Бесплатно: ключ NVIDIA (2 минуты, инструкция —
-          во вкладке «Помощь») или своя локальная модель (Ollama, LM Studio).</p>
-        <label>Ключ NVIDIA <input id="setup-key" type="password" placeholder="nvapi-…" autocomplete="off"></label>
-        <div class="detect-row"><button class="btn" type="button" id="setup-detect">🔍 Найти локальную модель</button>
-          <span class="muted" id="setup-detect-out"></span></div>
+        <h3>Подключение ИИ</h3>
+        <div class="setup-source" role="group" aria-label="Способ подключения">
+          <button type="button" data-source="nvidia" aria-pressed="true">Облако NVIDIA</button>
+          <button type="button" data-source="local" aria-pressed="false">На моём ПК</button>
+          <button type="button" data-source="later" aria-pressed="false">Позже</button>
+        </div>
+        <div data-source-panel="nvidia"><div class="key-guide full" id="wizard-key-guide">
+          <div class="guide-head"><b>Ключ NVIDIA</b><a href="https://build.nvidia.com/settings/api-keys" target="_blank" rel="noopener noreferrer">Получить ключ ↗</a></div>
+          <ol>
+            <li>Войдите на сайте NVIDIA и откройте <b>API Keys</b>.</li>
+            <li>Нажмите <b>Generate API Key</b> и скопируйте ключ целиком.</li>
+            <li>Вставьте ключ ниже. Для проверки отправим NVIDIA короткую фразу без вашей переписки.</li>
+          </ol>
+          <div class="key-row"><input id="setup-key" type="password" aria-label="Ключ NVIDIA" placeholder="nvapi-…" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn" data-check-key>Проверить ключ</button></div>
+          <div role="status" data-key-result></div>
+          <small class="muted">Проверка расходует один запрос. Ключ сохранится на этом ПК. Если сайт недоступен, выберите локальную модель.</small>
+        </div>
+          <small class="muted">Текст запросов будет обрабатывать NVIDIA. Доступ и лимиты зависят от аккаунта.</small>
+        </div>
+        <div data-source-panel="local" hidden>
+          <b>Запустите локальную модель</b>
+          <ol class="local-steps">
+          <li>В <a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">Ollama ↗</a> выберите модель и дождитесь её загрузки. В <a href="https://lmstudio.ai" target="_blank" rel="noopener noreferrer">LM Studio ↗</a> загрузите модель и запустите сервер в Developer → Start Server.</li>
+          <li>Оставьте программу открытой. Нажмите кнопку поиска и выберите модель из списка. Ключ NVIDIA не нужен.</li>
+        </ol>
+          <button class="btn" type="button" id="setup-detect">Найти модели на ПК</button>
+          <div class="muted" role="status" id="setup-detect-out"></div>
+          <select aria-label="Модель на этом ПК" id="setup-local-select" hidden></select>
+        </div>
+        <p class="muted" data-source-panel="later" hidden>Можно сразу настроить персонажа. Для диалогов подключите ИИ позже в «Настройки → ИИ и модели».</p>
         <label>Город для погоды <input id="setup-city" placeholder="можно пропустить"></label>
       </section>
       <section class="setup-step hidden" data-step="5">
         <h3>Голос</h3>
         <p class="muted">В установщике только чат — голос и слух скачиваются отдельно, под ваш ПК, чтобы не занимать место тем,
           кому они не нужны. Выберите, как хотите общаться. Поменять можно в любой момент во вкладке «Модули».</p>
+        <div class="models-place muted" id="setup-place"></div>
         <div id="setup-presets"></div>
       </section>
-      <p class="setup-err" id="setup-err"></p>
+      <p class="setup-err" id="setup-err" role="alert"></p>
     </div>
     <div class="modal-actions"><button class="btn" id="setup-back">Назад</button><button class="btn primary" id="setup-next">Дальше</button></div>
   </div>

@@ -269,14 +269,9 @@ game = {"on": False, "seen": 0}
 
 def _own_window():
     """Наше окно (Shikigami развернули на весь экран) — не игра."""
-    import win32gui
-    import win32process
-    import os
-    h = win32gui.GetForegroundWindow()
+    from .tools.system import own_window
     try:
-        _, pid = win32process.GetWindowThreadProcessId(h)
-        import psutil
-        return psutil.Process(pid).name().lower() in ("shikigami.exe", "electron.exe") or pid == os.getpid()
+        return own_window(chat=False)
     except Exception:
         return False
 

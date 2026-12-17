@@ -3,7 +3,13 @@
 const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, screen, Notification, nativeImage, shell, dialog } = require("electron");
 const path = require("path");
 const fs = require("fs");
+const os = require("os");
 const { spawn, execFileSync } = require("child_process");
+
+// Запущенную из терминала программу терминал могут закрыть: родительский pipe исчезает, а запись в него
+// бросает EPIPE и роняет весь главный процесс. Дублирование лога в консоль необязательно — файл остаётся.
+process.stdout?.on("error", () => {});
+process.stderr?.on("error", () => {});
 
 // Папка программы. Из исходников оболочка лежит в shell/, в сборке — в resources/app рядом с Shikigami.exe
 const ROOT = fs.existsSync(path.join(__dirname, "..", "shikigami.py")) ? path.resolve(__dirname, "..") : path.resolve(process.resourcesPath, "..");
@@ -14,22 +20,33 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const ICON = path.join(__dirname, "assets", "icon256.png");
 
 let core = null, mainWin = null, avatarWin = null, tray = null, quitting = false, starting = false;
-const LOG = path.join(ROOT, "data", "core.log");
+let coreFails = 0, nextCoreTry = 0, deadSince = 0;   // backoff перезапуска и «ядро молчит»
+let stopMuteTimer = null, stopMuteGen = 0;           // повторное «стоп всё» продлевает mute, а не снимает его раньше
+const LOG = path.join(ROOT, "data", "logs", "core.log");   // все логи — в data/logs
 let avatarClickThrough = true;
 
-if (!app.requestSingleInstanceLock()) app.quit();
-app.on("second-instance", () => showMain());
-app.setAppUserModelId("Shikigami");
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();                 // второй экземпляр не должен поднимать второе ядро на том же порту
+} else {
+  app.on("second-instance", () => showMain());
+  app.setAppUserModelId("Shikigami");
+}
 
 // ---------- ядро ----------
 async function coreAlive() {
   try { return (await fetch(`${BASE}/api/config`, { signal: AbortSignal.timeout(1500) })).ok; } catch { return false; }
 }
 async function startCore() {
-  if (starting || core || await coreAlive()) return;
+  if (!gotLock || starting || core || await coreAlive()) return;
   starting = true;
   try {
-    // Лог ядра — в data/core.log (при каждом запуске заново), чтобы ошибки было где искать
+    // Лог ядра — в data/logs/core.log. Прошлый запуск откладываем в core.prev.log: при падении в цикле
+    // новый лог затирал бы причину через 4 секунды, и отчёт об ошибке её уже не видел.
+    fs.mkdirSync(path.dirname(LOG), { recursive: true });
+    try {
+      if (fs.existsSync(LOG)) fs.renameSync(LOG, path.join(path.dirname(LOG), "core.prev.log"));
+    } catch {}
     const log = fs.createWriteStream(LOG, { flags: "w" });
     if (!PY) {                    // раньше spawn без Python падал окном «JavaScript error in the main process»
       quitting = true;
@@ -48,12 +65,30 @@ ${ROOT}
     // событие от прежнего процесса может прийти, когда уже запущен новый — не путаем их
     proc.on("exit", (code) => { log.end(`
 [ядро завершилось, код ${code}]
-`); if (core === proc) core = null; });
+`); if (core === proc) { core = null; deadSince = 0; } });
     for (let i = 0; i < 120 && core === proc; i++) { if (await coreAlive()) return; await new Promise((r) => setTimeout(r, 500)); }
   } finally { starting = false; }
 }
-// Ядро могли закрыть (или запустить отдельно и закрыть) — поднимаем заново
-setInterval(async () => { if (!quitting && !core && !(await coreAlive())) startCore(); }, 4000);
+// Ядро могли закрыть (или запустить отдельно и закрыть) — поднимаем заново. Никакого запуска каждые 4 с
+// в цикле: после неудачи пауза 8, потом 30 секунд, чтобы отчёт успел забрать свежий лог.
+async function watchdog() {
+  if (quitting || !gotLock) return;
+  if (core) {
+    if (await coreAlive()) { deadSince = 0; return; }
+    if (!deadSince) { deadSince = Date.now(); return; }
+    if (Date.now() - deadSince < 60000) return;
+    try { execFileSync("taskkill", ["/pid", String(core.pid), "/T", "/F"], { windowsHide: true }); } catch {}
+    deadSince = 0;
+    return;
+  }
+  if (Date.now() < nextCoreTry) return;
+  if (await coreAlive()) { coreFails = 0; return; }      // ядро подняли отдельно — не мешаем
+  await startCore();
+  if (core) { coreFails = 0; return; }
+  coreFails++;
+  nextCoreTry = Date.now() + [4000, 8000, 30000][Math.min(coreFails - 1, 2)];
+}
+setInterval(watchdog, 4000);
 const getJSON = async (p) => (await fetch(BASE + p)).json();
 const postJSON = (p, body) => fetch(BASE + p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
@@ -264,6 +299,13 @@ ipcMain.on("attention", () => { if (mainWin && !mainWin.isFocused()) { showMain(
 ipcMain.on("hotkeys:reload", () => registerHotkeys());
 // перезапуск целиком (после установки голоса): ядро гасится в before-quit, новая копия поднимет его заново
 ipcMain.on("app:restart", () => { app.relaunch(); quitting = true; app.quit(); });
+ipcMain.handle("dialog:folder", async (e, start) => {
+  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+    title: "Папка для моделей голоса и распознавания", defaultPath: start || undefined,
+    properties: ["openDirectory", "createDirectory"],
+  });
+  return r.canceled ? null : r.filePaths[0];
+});
 
 // ---------- трей ----------
 async function buildTray(avatarOn, name = "Shikigami") {
@@ -287,12 +329,28 @@ async function buildTray(avatarOn, name = "Shikigami") {
 }
 
 // ---------- горячие клавиши ----------
+// ядро обрывает ответ, печать и очередь речи; уже играющую фразу глушим в окнах на остаток её длины
+async function stopAll() {
+  const gen = ++stopMuteGen;
+  clearTimeout(stopMuteTimer);
+  const r = await postJSON("/api/stop-all", {}).then((x) => x.json()).catch(() => ({ mute: 0 }));
+  if (gen !== stopMuteGen) return;                 // пока ждали ответ, хозяин нажал «стоп» ещё раз
+  const wins = [mainWin, avatarWin].filter((w) => w && !w.isDestroyed());
+  if (!(r.mute > 0)) return;
+  for (const w of wins) w.webContents.setAudioMuted(true);
+  stopMuteTimer = setTimeout(() => {
+    if (gen !== stopMuteGen) return;               // старый таймер не размучивает новую фразу
+    for (const w of wins) if (!w.isDestroyed()) w.webContents.setAudioMuted(false);
+  }, r.mute * 1000 + 300);
+}
+
 async function registerHotkeys() {
   globalShortcut.unregisterAll();
   globalShortcut.register("CommandOrControl+Alt+K", () => (mainWin.isVisible() && mainWin.isFocused() ? mainWin.hide() : showMain()));
   globalShortcut.register("CommandOrControl+Alt+Space", () => postJSON("/api/voice/listen", {}));
   globalShortcut.register("CommandOrControl+Alt+O", () => startOcr());
   globalShortcut.register("CommandOrControl+Alt+T", () => postJSON("/api/read-selection", {}));   // прочитать выделенное вслух
+  globalShortcut.register("CommandOrControl+Alt+Shift+S", stopAll);   // «стоп всё»: ответ, печать, голос (случай H4TEXE)
   globalShortcut.register("CommandOrControl+Alt+R", () => {   // перезагрузить окна после правок интерфейса
     for (const w of [mainWin, avatarWin]) if (w && !w.isDestroyed()) w.webContents.reloadIgnoringCache();
   });
@@ -305,13 +363,25 @@ async function registerHotkeys() {
   }
 }
 
+// Chromium ставит своему процессу GPU приоритет «выше обычного». Он рисует аватара 144 раза в секунду
+// (замер: ~0.4 ядра постоянно, на старте до 0.8) и при нагрузке вытеснял игры и окна. Ставим обычный;
+// раз в 5 с — процесс GPU мог перезапуститься.
+function gpuNormalPriority() {
+  for (const m of app.getAppMetrics()) {
+    if (m.type === "GPU") try { os.setPriority(m.pid, os.constants.priority.PRIORITY_NORMAL); } catch {}
+  }
+}
+
+app.on("gpu-info-update", gpuNormalPriority);   // приходит, как только процесс GPU поднялся
+
 // ---------- старт ----------
 app.whenReady().then(async () => {
+  if (!gotLock) return;
   await startCore();
   createMain();
   await syncAvatar();
   await registerHotkeys();
-  setInterval(syncAvatar, 5000);
+  setInterval(() => { syncAvatar(); gpuNormalPriority(); }, 5000);
   setInterval(registerHotkeys, 15000);  // команды могли поменяться голосом
 });
 app.on("window-all-closed", (e) => e.preventDefault());

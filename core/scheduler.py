@@ -25,11 +25,17 @@ async def run():
         await asyncio.sleep(2)
 
 
+STEP = {"daily": 86400, "weekly": 604800}
+
+
+def next_due(due, step, now):
+    """Следующий срок в будущем: после недели без ПК ежедневное напоминание сработает один раз, а не семь."""
+    return due + step * (int((now - due) // step) + 1)
+
+
 async def fire(r):
-    if r["repeat"] == "daily":
-        db.ex("UPDATE reminders SET due=due+86400 WHERE id=?", (r["id"],))
-    elif r["repeat"] == "weekly":
-        db.ex("UPDATE reminders SET due=due+604800 WHERE id=?", (r["id"],))
+    if r["repeat"] in STEP:
+        db.ex("UPDATE reminders SET due=? WHERE id=?", (next_due(r["due"], STEP[r["repeat"]], time.time()), r["id"]))
     else:
         db.ex("UPDATE reminders SET done=1 WHERE id=?", (r["id"],))
     bus.emit("notify", title="Напоминание", text=r["text"], kind="reminder")

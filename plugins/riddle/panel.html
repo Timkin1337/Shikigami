@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Игра с {name}</title>
+<!-- Общая панель чат-игр: копия лежит в каждой папке (riddle, bulls, anagram, truth, voicequiz), имя игры берётся из адреса. -->
+<style>
+  :root { --bg: #0e0b09; --glass: rgba(255,240,225,.06); --line: rgba(255,200,150,.16); --text: #f3e9df;
+    --muted: #b3a294; --accent: #f0a03c; --her: #ff8fb1; --me: #8fd3ff; --font: "Segoe UI Variable","Segoe UI",system-ui; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--font);
+    display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px; }
+  h2 { margin: 0; font-weight: 600; }
+  .btn { background: var(--glass); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+    padding: 8px 16px; font: inherit; cursor: pointer; }
+  .btn.primary { background: rgba(240,160,60,.18); border-color: var(--accent); }
+  .btn:hover { border-color: var(--accent); }
+  input { flex: 1; background: var(--glass); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font: inherit; }
+  .muted { color: var(--muted); font-size: 14px; text-align: center; }
+  #status { color: var(--accent); min-height: 20px; text-align: center; }
+  #log { width: min(94vw, 560px); display: flex; flex-direction: column; gap: 6px; max-height: 55vh; overflow-y: auto; }
+  .m { padding: 8px 12px; border-radius: 12px; max-width: 85%; background: var(--glass); border: 1px solid var(--line); }
+  .m.her { align-self: flex-start; border-color: var(--her); }
+  .m.me { align-self: flex-end; border-color: var(--me); }
+  .row { display: flex; gap: 8px; width: min(94vw, 560px); }
+</style>
+</head>
+<body>
+<script src="/ui/i18n.js"></script>
+<h2 id="title"></h2>
+<div class="muted" id="score"></div>
+<div id="status"></div>
+<div id="log"></div>
+<div class="row"><input id="say" placeholder="ваш ход — или скажите голосом / напишите в чат"><button class="btn primary" id="send">➤</button></div>
+<div class="row"><button class="btn" id="new">Новая игра</button><span class="muted" id="help"></span></div>
+<script>
+const NAME = location.pathname.split("/").filter(Boolean).slice(-2)[0];
+const API = "/api/plugins/" + NAME;
+const $ = (s) => document.querySelector(s);
+const SCORE = { won: "побед", lost: "поражений", best: "рекорд", right: "верно", wrong: "ошибок", rounds: "раундов", solved: "собрано" };
+let last = "";
+
+function draw(s) {
+  const key = JSON.stringify(s);
+  if (key === last) return;
+  last = key;
+  $("#title").textContent = s.title;
+  document.title = s.title;
+  $("#score").textContent = Object.entries(s.score).map(([k, v]) => `${SCORE[k] || k}: ${v}`).join(" · ");
+  $("#status").textContent = s.on ? s.status : "Игра не идёт — нажмите «Новая игра».";
+  $("#help").textContent = s.help;
+  $("#log").innerHTML = "";
+  for (const m of s.log) {
+    const d = document.createElement("div");
+    d.className = "m " + m.who;
+    d.textContent = m.text;
+    $("#log").append(d);
+  }
+  $("#log").scrollTop = 1e9;
+}
+
+async function post(body) {
+  const r = await fetch(API + "/say", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  draw(await r.json());
+}
+const poll = () => fetch(API + "/state").then((r) => r.json()).then(draw).catch(() => {});
+
+$("#send").onclick = () => { const t = $("#say").value.trim(); if (t) { $("#say").value = ""; post({ text: t }); } };
+$("#say").onkeydown = (e) => { if (e.key === "Enter") $("#send").click(); };
+$("#new").onclick = () => { const t = $("#say").value.trim(); $("#say").value = ""; post({ new: true, text: t }); };
+$("#say").placeholder = "ваш ход (или тема перед «Новая игра»)";
+poll();
+setInterval(() => { if (!document.hidden) poll(); }, 2000);
+</script>
+</body>
+</html>

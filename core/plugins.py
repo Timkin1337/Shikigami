@@ -20,6 +20,8 @@ loaded = {}
 interceptors = []
 # События окна аватара (накормили, поймала мячик, нашёлся в прятках): async def fn(kind, msg)
 avatar_listeners = []
+# Окно плагина закрыли: fn(name). Игра в чате не должна отвечать в скрытую панель.
+panel_listeners = []
 
 
 class PluginAPI:
@@ -84,6 +86,15 @@ async def intercept(text, source):
         except Exception:
             traceback.print_exc()
     return None
+
+
+def panel_closed(name):
+    """Окно плагина закрыли (крестик, Esc) — плагин может свернуть игру, а не ждать хода в скрытую панель."""
+    for fn in panel_listeners:
+        try:
+            fn(name)
+        except Exception:
+            traceback.print_exc()
 
 
 async def avatar_event(kind, msg):

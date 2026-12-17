@@ -1,0 +1,105 @@
+/* Compact first-run guide shared with the provider and avatar settings. */
+.key-guide,.vrm-guide,.vrm-drop,[data-source-panel="local"] {
+  border:1px solid var(--border); background:var(--glass); padding:14px 16px; border-radius:16px;
+  font-size:14px; line-height:1.45; min-width:0;
+}
+.guide-head,.key-row,.setup-source {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.guide-head {justify-content:space-between}
+.guide-head b {font-size:16px}
+.guide-head a,.vrm-guide a,.setup-step a,.local-steps a {color:var(--accent);font-weight:600;text-underline-offset:3px}
+.key-guide ol,.vrm-guide ol,.local-steps {margin:9px 0 12px;padding-left:22px}
+.key-guide li,.vrm-guide li,.local-steps li {padding-left:3px;margin:4px 0}
+.key-guide li::marker,.vrm-guide li::marker,.local-steps li::marker {color:var(--accent);font-weight:bold}
+.key-guide .key-row input {flex:1;min-width:120px;width:auto}
+[data-key-result],#setup-import,#setup-detect-out,#wardrobe-import {overflow-wrap:anywhere;color:var(--accent);font-size:13px}
+[data-key-result]:not(:empty),#setup-import:not(:empty),#setup-detect-out:not(:empty) {margin-top:7px}
+[data-key-result][data-kind=ok] {color:var(--ok)}
+.vrm-guide {margin:6px 0 12px;padding:10px 14px}
+.vrm-guide summary {color:var(--accent);cursor:pointer;font-weight:600}
+.vrm-drop {text-align:center;border-style:dashed}
+.vrm-drop span {margin-left:8px;color:var(--muted)}
+.setup-source button,.village-controls button {background:var(--glass);border:1px solid var(--border);border-radius:11px;padding:9px 10px;font:inherit;color:var(--text);cursor:pointer;flex:1}
+.setup-source button {font-size:14px}
+.setup-source button[aria-pressed=true],.setup-source button:hover {border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+#setup-local-select {width:100%;margin-top:8px}
+.setup-step[data-step="4"] {gap:10px}
+.setup-step[data-step="4"] small {display:block;margin-top:6px;font-size:12px}
+#setup [hidden],#setup [data-source-panel][hidden] {display:none!important}
+#costumes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0}
+#costumes button {font:inherit;background:radial-gradient(ellipse at 50% 35%,var(--glass-strong),transparent 75%),var(--glass);
+  color:var(--text);padding:10px 10px 15px;display:grid;justify-items:center;gap:4px;
+  border:1px solid var(--border);border-radius:18px;cursor:pointer}
+#costumes button:hover {border-color:var(--accent)}
+#costumes img {width:100%;height:clamp(115px,20vh,195px);object-fit:contain;filter:drop-shadow(0 10px 10px #0003)}
+#costumes small {color:var(--muted)}
+/* Replace only the paint. The saved theme is restored as soon as the event ends. */
+html[data-winter] {
+  --bg:#081427;--bg-2:#102139;--glass:#bdeafa0f;--glass-strong:#bdeafa1c;--border:#afd8ed36;
+  --text:#edf7ff;--muted:#aec4d9;--accent:#ffc57c;--accent-2:#f18566;--ok:#70e1c3;
+  --light1:#ffbb51;--light2:#fff0aa;--light3:#f87246;color-scheme:dark;
+}
+html[data-winter][data-lights="1"] {--light1:#ff5472;--light2:#ffefdb;--light3:#51edca}
+html[data-winter][data-lights="2"] {--light1:#77f5ed;--light2:#9aa3ff;--light3:#fe99ef}
+html[data-winter] #bg {background:radial-gradient(ellipse at 20% 5%,#1d535c 0,transparent 58%),radial-gradient(ellipse at 94% 80%,#372b51 0,transparent 58%),#081427}
+html[data-winter] #bg .blob {display:none}
+html[data-winter] .topbar {background:linear-gradient(90deg,#11273b99,#0a162f99);border-bottom-color:color-mix(in srgb,var(--light1) 35%,transparent)}
+html[data-winter] .home-center {gap:10px}
+#winter-village {width:min(500px,100%);overflow:hidden;background:linear-gradient(130deg,#193448,#131f36);border-radius:18px;border:1px solid #b1dbf43b;box-shadow:0 12px 30px #030e201a}
+.village-picture {position:relative}
+.village-picture svg {display:block}
+.village-picture .blb {filter:drop-shadow(0 0 3px #ffdca580)}
+.village-picture .b0 {fill:var(--light1)}
+.village-picture .b1 {fill:var(--light2)}
+.village-picture .b2 {fill:var(--light3)}
+html:not([data-tree="1"]) .parcels,html[data-tree="2"] .baubles {display:none}
+.fir-star {position:absolute;top:3%;left:74.8%;width:8%;height:28%;padding:0;display:grid;place-items:center;
+  border:0;background:none;color:#ffdd6b;font-size:24px;line-height:1;cursor:pointer;
+  transition:transform .35s ease;filter:drop-shadow(0 0 6px #ffbd52)}
+.fir-star:hover {color:#fffde1}
+.snowguest,.winter-wish {opacity:0;translate:0 30px;transition:opacity .32s,translate .45s}
+.visitor .snowguest,.visitor .winter-wish {opacity:1;translate:0 0}
+.winter-wish {position:absolute;left:50%;transform:translateX(-50%);top:33%;padding:4px 10px;border-radius:20px;font-weight:600;
+  color:#18263e;background:#fff2cf;font-size:13px;pointer-events:none;white-space:nowrap}
+.village-controls {display:flex;gap:2px;padding:4px}
+.village-controls button {color:#deecfc;font-size:12px;padding:7px 2px;background:none;border-color:transparent}
+.village-controls button:hover,.village-controls button:focus-visible {border-color:var(--border);background:#d6fbff0f;color:#ffde9a}
+#winter-snow {pointer-events:none}
+#winter-snow i {position:absolute;top:-8px;width:4px;height:4px;background:#d0f7ff;border-radius:50%;opacity:.48;animation:snowfall linear infinite}
+#winter-snow i:nth-child(odd) {width:2px;height:2px;opacity:.72}
+[data-snow="0"] #winter-snow i:nth-child(n+19),[data-snow="2"] #winter-snow {display:none}
+[data-snow="1"] #winter-snow i {animation-duration:6s!important}
+@keyframes snowfall {from{transform:translate(-3vw,0)}to{transform:translate(5vw,103vh)}}
+@media (prefers-reduced-motion:reduce) {
+  #winter-snow {display:none}
+  .snowguest,.winter-wish,.fir-star {transition:none}
+}
+@media(max-height:700px) {
+  html[data-winter] .home-center {gap:7px}
+  #winter-village {max-width:415px}
+  #costumes img {height:112px}
+  .setup-step[data-step="4"] {font-size:13px}
+}
+
+#wardrobe-import:empty {display:none}
+#setup-models button {min-width:0;display:grid;grid-template-rows:auto auto;align-content:start;gap:5px}
+#setup-models button>div {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#setup-models .empty-face {display:grid;place-items:center;aspect-ratio:1;border-radius:8px;
+  background:linear-gradient(135deg,var(--glass-strong),var(--glass));color:var(--accent);font-size:38px;font-weight:600}
+.setup-step[data-step="3"] p,.setup-step[data-step="4"] p {margin:3px 0}
+#wardrobe-nav {flex-wrap:wrap}
+@media (max-height:690px) {
+  html[data-winter] .hero-avatar {width:64px;height:64px}
+  html[data-winter] .hero-profile .hero-name {font-size:36px}
+  html[data-winter] .home-center .quick-asks {gap:4px}
+  html[data-winter] .home-center .quick-asks button {padding:5px 8px}
+  html[data-winter] .home-center .player {padding:9px 13px;width:min(410px,94%)}
+  html[data-winter] #winter-village {max-width:366px}
+  html[data-winter] .village-controls button {font-size:11px}
+  html[data-winter] .fir-star {font-size:20px}
+  .setup-step[data-step="3"] {gap:7px}
+}
+
+#settings .detect-row select {max-width:100%;min-width:0;flex:1 1 270px}
+#settings .detect-row select[hidden] {display:none}
+#settings .detect-row [role=status] {flex-basis:100%}
+#settings .detect-row [role=status]:empty {display:none}

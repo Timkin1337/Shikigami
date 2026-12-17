@@ -1,6 +1,7 @@
 """Запуск ядра: python -m core"""
 import asyncio
 import sys
+import threading
 
 from aiohttp import web
 
@@ -64,6 +65,9 @@ async def main():
     from . import mcp_client
     tasks.append(asyncio.create_task(mcp_client.start_all()))
     await commands.on_startup()
+    from . import modules   # после переноса моделей: удалить старую папку, докачать набор из мастера
+    threading.Thread(target=modules.drop_old, daemon=True).start()
+    modules.kit_after_restart()
     await asyncio.gather(*tasks)
 
 

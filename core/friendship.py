@@ -30,9 +30,18 @@ def _load():
     global _state
     if _state is None:
         try:
-            _state = json.loads(PATH.read_text(encoding="utf-8"))
-        except Exception:
-            _state = {"points": 0, "day": "", "today": {}}
+            raw = json.loads(PATH.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raw = {}
+        # Неполная запись не должна ломать виджет и сборку промпта. Если сохранился
+        # только уровень, берём его нижнюю границу. Чтение не изменяет файл на диске.
+        state = raw if isinstance(raw, dict) else {}
+        points, level = state.get("points"), state.get("level")
+        if type(points) is not int or points < 0:
+            points = LEVELS[level][0] if type(level) is int and 0 <= level < len(LEVELS) else 0
+        today = state.get("today")
+        today = {k: v for k, v in today.items() if k in GAIN and type(v) is int and v >= 0} if isinstance(today, dict) else {}
+        _state = {**state, "points": points, "day": state.get("day", ""), "today": today}
     return _state
 
 

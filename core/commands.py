@@ -1,12 +1,15 @@
 """Пользовательские команды: граф «триггер → условия/циклы → действия».
 
 Граф хранится в БД как JSON: {"nodes": [{id, type, params, x, y}], "edges": [{from, port, to}]}.
-Триггеры: фраза (голосом или в чате, срабатывает раньше ИИ), горячая клавиша, расписание, запуск, вручную.
+Триггеры: фраза (голосом или в чате, срабатывает раньше ИИ), горячая клавиша, расписание, запуск, вручную,
+а также наблюдатели (программа, окно, простой, батарея, сеть, новый файл) и сообщение в Telegram.
 """
 import asyncio
 import datetime as dt
 import json
 import difflib
+import fnmatch
+import os
 import re
 import time
 
@@ -24,6 +27,14 @@ NODE_TYPES = {
     "trigger.schedule": ("trigger", "По расписанию", {"time": "09:00", "days": "пн,вт,ср,чт,пт,сб,вс"}, ["out"]),
     "trigger.startup": ("trigger", "При запуске", {}, ["out"]),
     "trigger.manual": ("trigger", "Вручную", {}, ["out"]),
+    # опрос раз в 10 с (сеть — раз в 30 с), срабатывают на переходе «не было → стало»
+    "trigger.process": ("trigger", "Запустилась программа / игра", {"name": "steam, minecraft"}, ["out"]),
+    "trigger.window": ("trigger", "Окно в фокусе", {"title": "YouTube"}, ["out"]),
+    "trigger.idle": ("trigger", "Простой (минут)", {"minutes": "15"}, ["out"]),
+    "trigger.battery": ("trigger", "Батарея села ниже", {"below": "20"}, ["out"]),
+    "trigger.network": ("trigger", "Интернет пропал / появился", {"event": "пропал"}, ["out"]),
+    "trigger.file": ("trigger", "Новый файл в папке", {"folder": "загрузки", "mask": "*"}, ["out"]),
+    "trigger.telegram": ("trigger", "Сообщение в Telegram", {"phrases": "статус; что дома"}, ["out"]),
     "flow.if": ("flow", "Если", {"check": "process_running", "value": "chrome"}, ["true", "false"]),
     "flow.ask": ("flow", "Спросить «да/нет»", {"question": "Продолжить?"}, ["true", "false"]),
     "flow.delay": ("flow", "Пауза", {"seconds": "1"}, ["out"]),
@@ -51,8 +62,15 @@ NODE_TYPES = {
     "act.quiet": ("action", "Тишина (минут)", {"minutes": "60"}, ["out"]),
     "act.focus": ("action", "Фокус-таймер (минут)", {"minutes": "25"}, ["out"]),
     "act.monitor_off": ("action", "Погасить экран", {}, ["out"]),
+    "act.emotion": ("action", "Эмоция аватара", {"emotion": "happy"}, ["out"]),
+    "act.gesture": ("action", "Жест аватара", {"name": "wave", "seconds": "3"}, ["out"]),
+    "act.phone": ("action", "Сообщение на телефон", {"text": "Готово: {filename}"}, ["out"]),
+    "act.screenshot": ("action", "Снимок экрана → {result}", {"monitor": "", "phone": "нет"}, ["out"]),
+    "act.script": ("action", "Запустить скрипт", {"path": "C:\\scripts\\backup.ps1", "confirm": "да"}, ["out"]),
 }
-IF_CHECKS = ["process_running", "window_open", "time_between", "clipboard_contains", "var_equals", "ai_yes"]
+IF_CHECKS = ["process_running", "window_open", "time_between", "clipboard_contains", "var_equals", "ai_yes",
+             "weekday", "idle_more", "battery_below", "online"]
+EMOTIONS = ["happy", "shy", "angry", "sad", "surprised", "relaxed", "neutral"]
 DAYS = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
 
 
@@ -97,6 +115,51 @@ def linear_graph(trigger, steps):
 
 # --- выполнение ---
 
+def _ps_lit(value):
+    """Значение как отдельный строковый литерал PowerShell: кавычки, `$`, `;` внутри уже не команды."""
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def _ps_quote_mode(text, pos):
+    """В каком литерале стоит {переменная}: вне кавычек, внутри '...' или внутри \"...\"."""
+    mode, i = None, 0
+    while i < pos:
+        c = text[i]
+        if mode == "'":
+            if c == "'":
+                if i + 1 < pos and text[i + 1] == "'":     # '' внутри одинарного литерала
+                    i += 2
+                    continue
+                mode = None
+        elif mode == '"':
+            if c == "`":                                   # бектик экранирует следующий символ
+                i += 2
+                continue
+            if c == '"':
+                if i + 1 < pos and text[i + 1] == '"':     # "" внутри двойного литерала
+                    i += 2
+                    continue
+                mode = None
+        else:
+            if c == "`":
+                i += 2
+                continue
+            if c in ("'", '"'):
+                mode = c
+        i += 1
+    return mode
+
+
+def _ps_value(value, mode):
+    """Экранирование зависит от места: свои кавычки добавляем только вне существующего литерала."""
+    value = str(value)
+    if mode == '"':          # внутри "..." опасны бектик, кавычка и подстановка $... — экранируем бектиком
+        return value.replace("`", "``").replace('"', '`"').replace("$", "`$")
+    if mode == "'":          # внутри '...' нужно лишь удвоить одинарную кавычку
+        return value.replace("'", "''")
+    return _ps_lit(value)
+
+
 class Ctx:
     def __init__(self, vars=None, source="ui", origin=None):
         self.vars = dict(vars or {})
@@ -105,18 +168,20 @@ class Ctx:
         self.steps = 0
         self.said = []                   # что команда «сказала» — уходит ответом, если человек не у ПК
 
-    def sub(self, s):
+    def sub(self, s, ps=False):
         if not isinstance(s, str):
             return s
 
         def rep(m):
             k = m.group(1)
+            mode = _ps_quote_mode(s, m.start()) if ps else None
             if k == "clipboard":
                 from .tools.system import clipboard_text
                 try:
-                    return clipboard_text()
+                    val = clipboard_text()
                 except Exception:
-                    return ""
+                    val = ""
+                return _ps_value(val, mode) if ps else val
             if k == "time":
                 return dt.datetime.now().strftime("%H:%M")
             if k == "date":
@@ -124,7 +189,10 @@ class Ctx:
             if k == "greet":
                 h = dt.datetime.now().hour
                 return "Доброе утро" if 5 <= h < 11 else "Добрый день" if h < 17 else "Добрый вечер" if h < 23 else "Доброй ночи"
-            return str(self.vars.get(k, m.group(0)))
+            if k not in self.vars:
+                return m.group(0)        # неизвестная переменная остаётся как есть
+            val = str(self.vars[k])
+            return _ps_value(val, mode) if ps else val
         return re.sub(r"\{([\wа-яА-ЯёЁ]+)\}", rep, s)
 
 
@@ -151,10 +219,39 @@ async def _check(node, ctx):
         from . import llm
         ans = await llm.simple(val + "\nОтветь одним словом: да или нет.")
         return "да" in ans.lower()
+    if kind == "weekday":
+        return DAYS[dt.datetime.now().weekday()] in [x.strip() for x in val.lower().split(",")]
+    if kind == "idle_more":
+        from .behavior import idle_seconds
+        return idle_seconds() >= _num(val) * 60
+    if kind == "battery_below":
+        b = _battery()
+        return bool(b) and b[0] <= _num(val)
+    if kind == "online":
+        return await asyncio.to_thread(_is_online)
     return False
 
 
-DANGER_STEPS = {"act.powershell", "act.lock"}
+def _yes(v):
+    return str(v).strip().lower() in ("1", "true", "да", "yes", "y")
+
+
+def _battery():
+    import psutil
+    b = psutil.sensors_battery()
+    return (b.percent, b.power_plugged) if b else None
+
+
+def _is_online():
+    import socket
+    try:
+        socket.create_connection(("1.1.1.1", 53), 2).close()
+        return True
+    except OSError:
+        return False
+
+
+DANGER_STEPS = {"act.powershell", "act.lock", "act.script", "act.keys", "act.type"}
 
 _NUMS = {w: i for i, w in enumerate("ноль один два три четыре пять шесть семь восемь девять десять одиннадцать двенадцать "
                                      "тринадцать четырнадцать пятнадцать шестнадцать семнадцать восемнадцать девятнадцать".split())}
@@ -177,10 +274,18 @@ def _num(v):
 async def _guard(t, p, ctx):
     """Команду, запущенную самим ИИ, не пускаем делать опасное без спроса — иначе через
     create_command + run_command можно было бы обойти подтверждение инструментов."""
+    tool_ = tools.REGISTRY.get(p.get("name")) if t == "act.tool" else None
+    shell = False
+    if t == "act.open_app":
+        from .tools.apps import is_shell_name
+        shell = is_shell_name(str(p.get("name", "")))
+    risky = (t in DANGER_STEPS and t != "act.lock") or bool(tool_ and (tool_.danger or tool_.ask)) or shell   # заблокировать ПК с телефона — можно
+    # команда, запущенная из Telegram, не обходит запрет опасного из Telegram (как у агента)
+    if risky and "telegram" in (ctx.source, getattr(ctx, "origin", None)) and not config.get("telegram.allow_dangerous", False):
+        raise RuntimeError("опасный шаг из Telegram выключен в настройках")
     if ctx.source != "ai" or not config["confirm_dangerous"]:
         return
-    tool_ = tools.REGISTRY.get(p.get("name")) if t == "act.tool" else None
-    if t in DANGER_STEPS or (tool_ and tool_.danger):
+    if t in DANGER_STEPS or (tool_ and (tool_.danger or tool_.ask)) or shell:
         from . import agent
         what = f"{NODE_TYPES[t][1]}: {json.dumps(p, ensure_ascii=False)[:300]}"
         if not await agent.ask_confirm(None, t, f"Команда хочет выполнить — {what}", ctx.origin):
@@ -189,7 +294,12 @@ async def _guard(t, p, ctx):
 
 async def _act(node, ctx):
     t = node["type"]
-    p = {k: ctx.sub(v) for k, v in node.get("params", {}).items()}
+    raw = node.get("params", {})
+    # в act.tool args — это JSON: подставлять переменные в его текст нельзя (кавычка допишет аргументы).
+    # Подставим в значения уже после json.loads. В PowerShell значения — строковые литералы.
+    p = {k: ctx.sub(v) for k, v in raw.items() if not (t == "act.tool" and k == "args")}
+    if t == "act.powershell" and "command" in raw:
+        p["command"] = ctx.sub(raw.get("command", ""), ps=True)
     await _guard(t, p, ctx)
     call = {"act.open_url": ("open_url", {"url": p.get("url")}),
             "act.open_app": ("open_app", {"name": p.get("name")}),
@@ -230,8 +340,20 @@ async def _act(node, ctx):
         from . import llm
         ctx.vars["ai"] = (await llm.simple(p.get("prompt", ""))).strip()
     elif t == "act.tool":
-        args = json.loads(p.get("args") or "{}")
-        res = await tools.run(p["name"], args)
+        try:
+            args = json.loads(str(raw.get("args") or "{}"))
+        except ValueError:
+            return {"error": "у act.tool кривой JSON в args"}
+
+        def subv(v):
+            if isinstance(v, str):
+                return ctx.sub(v)
+            if isinstance(v, list):
+                return [subv(x) for x in v]
+            if isinstance(v, dict):
+                return {k2: subv(x) for k2, x in v.items()}
+            return v
+        res = await tools.run(p["name"], subv(args))
         ctx.vars["result"] = json.dumps(res, ensure_ascii=False)[:2000]
     elif t == "act.chat":
         from . import agent
@@ -252,6 +374,55 @@ async def _act(node, ctx):
         import ctypes
         await asyncio.sleep(1.5)                     # дать договорить и отпустить мышь — иначе экран сразу проснётся
         ctypes.windll.user32.PostMessageW(0xFFFF, 0x0112, 0xF170, 2)    # HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, выкл
+    elif t == "act.emotion":
+        emo = p.get("emotion", "").strip().lower()
+        if emo not in EMOTIONS:
+            raise ValueError(f"эмоция одна из: {', '.join(EMOTIONS)}")
+        bus.emit("avatar.state", state="idle", emotion=emo)
+    elif t == "act.gesture":
+        return await tools.run("avatar_gesture", {"name": p.get("name", "wave"), "seconds": _num(p.get("seconds") or 3)})
+    elif t == "act.phone":
+        await _phone_text(p.get("text", ""))
+    elif t == "act.screenshot":
+        res = await tools.run("screenshot", {"monitor": _num(p["monitor"])} if str(p.get("monitor", "")).strip() else {})
+        if "error" in res:
+            raise RuntimeError(res["error"])
+        ctx.vars["result"] = res.get("path", "")
+        if _yes(p.get("phone", "")):
+            sent = await tools.run("send_to_phone", {"path": ctx.vars["result"], "caption": "Снимок экрана"})
+            if "error" in sent:
+                raise RuntimeError(sent["error"])
+        return res
+    elif t == "act.script":
+        return await _script(p, ctx)
+
+
+async def _phone_text(text):
+    from . import telegram
+    if not telegram.bot:
+        raise RuntimeError("Telegram-бот не подключён: нужен токен и галочка в настройках")
+    for uid in config.get("telegram.allowed_ids") or []:
+        res = await telegram.bot.call("sendMessage", chat_id=str(uid), text=text[:4000] or "…")
+        if not res.get("ok"):
+            raise RuntimeError(res.get("description") or "Telegram не принял сообщение")
+
+
+async def _script(p, ctx):
+    """Скрипт с диска: .ps1/.bat/.cmd/.exe/.py. По умолчанию спрашиваем разрешение каждый раз
+    (confirm=нет — для команд без присмотра, например по новому файлу)."""
+    from pathlib import Path
+    path = Path(p.get("path", "").strip().strip('"')).expanduser()
+    if not path.is_file():
+        raise FileNotFoundError(f"нет такого файла: {path}")
+    if _yes(p.get("confirm", "да")) and ctx.source != "ai":      # для «ai» уже спросил _guard
+        from . import agent
+        if not await agent.ask_confirm(None, "act.script", f"Команда хочет запустить скрипт:\n{path}", ctx.origin):
+            raise RuntimeError("пользователь не разрешил запуск скрипта")
+    q = "'" + str(path).replace("'", "''") + "'"            # путь — строкой PowerShell, без подстановок
+    cmd = f"& python {q}" if path.suffix.lower() == ".py" else f"& {q}"
+    res = await tools.run("run_powershell", {"command": cmd, "timeout": 300})
+    ctx.vars["result"] = (res.get("stdout") or "").strip() if isinstance(res, dict) else ""
+    return res
 
 
 def _command_chat():
@@ -314,7 +485,11 @@ async def run_command(cid, trigger_type=None, vars=None, source="ui", origin=Non
         return {"error": "нет такой команды"}
     t0 = time.time()
     g = c["graph"]
-    starts = [n for n in g["nodes"] if n["type"].startswith("trigger.") and (not trigger_type or n["type"] == trigger_type)]
+    kinds = {trigger_type}
+    if trigger_type == "trigger.phrase" and source == "telegram":   # фраза из Telegram: сначала ветка «Сообщение в Telegram»
+        kinds.add("trigger.telegram")
+    starts = sorted([n for n in g["nodes"] if n["type"].startswith("trigger.") and (not trigger_type or n["type"] in kinds)],
+                    key=lambda n: n["type"] != "trigger.telegram")
     if not starts:
         starts = [n for n in g["nodes"] if n["type"].startswith("trigger.")][:1]
     ctx = Ctx(vars, source, origin)
@@ -389,11 +564,13 @@ def _stem_pattern(ph):
 def match_phrase(text):
     """Фраза команды срабатывает без ИИ — мгновенно. Возвращает (id, переменные) или None."""
     t = _norm(text)
+    from .agent import current_source          # agent ставит источник прямо перед вызовом
+    kinds = {"trigger.phrase", "trigger.telegram"} if current_source.get() == "telegram" else {"trigger.phrase"}
     for c in all_commands():
         if not c["enabled"]:
             continue
-        for n in c["graph"]["nodes"]:
-            if n["type"] != "trigger.phrase":
+        for n in sorted(c["graph"]["nodes"], key=lambda n: n["type"] != "trigger.telegram"):
+            if n["type"] not in kinds:
                 continue
             for ph in str(n["params"].get("phrases", "")).split(";"):
                 ph = _norm(ph)
@@ -415,7 +592,7 @@ def phrase_hints():
     """Готовые команды хозяина — для подсказки ИИ: если просьба по смыслу та же, пусть зовёт run_command."""
     out = []
     for c in all_commands():
-        if not c["enabled"]:
+        if not c["enabled"] or c.get("grp") == "Созданные ИИ":   # своё — не «настроено хозяином», иначе вечная инъекция
             continue
         phs = [p.strip() for n in c["graph"]["nodes"] if n["type"] == "trigger.phrase"
                for p in str(n["params"].get("phrases", "")).split(";") if p.strip() and "{" not in p]   # с {переменными} ИИ не передаст значение
@@ -465,6 +642,112 @@ async def on_startup():
     for c in all_commands():
         if c["enabled"] and any(n["type"] == "trigger.startup" for n in c["graph"]["nodes"]):
             asyncio.create_task(run_command(c["id"], "trigger.startup", source="startup"))
+
+
+# --- триггеры-наблюдатели: на тике планировщика (2 с), но опрос только раз в WATCH_EVERY и только нужного ---
+WATCH = {"trigger.process", "trigger.window", "trigger.idle", "trigger.battery", "trigger.network", "trigger.file"}
+WATCH_EVERY, NET_EVERY = 10, 30
+_watch = {}                          # (команда, узел) → прошлое состояние; None — ещё не видели (при старте не срабатываем)
+_watch_at = {"fast": 0, "net": 0, "online": None}
+_PARTIAL = (".crdownload", ".part", ".tmp", ".download", ".partial")
+
+
+def _folder(s):
+    from pathlib import Path
+    s = (s or "").strip().strip('"')
+    if s.lower() in ("загрузки", "downloads"):
+        return Path.home() / "Downloads"
+    if s.lower() in ("рабочий стол", "desktop"):
+        return Path.home() / "Desktop"
+    return Path(s).expanduser()
+
+
+def _snapshot(kinds, nodes, net):
+    """Всё нужное наблюдателям за один проход (в отдельном потоке)."""
+    s = {}
+    if "trigger.process" in kinds:
+        import psutil
+        s["procs"] = {(x.info["name"] or "").lower().removesuffix(".exe") for x in psutil.process_iter(["name"])}
+    if "trigger.window" in kinds:
+        import win32gui
+        s["window"] = win32gui.GetWindowText(win32gui.GetForegroundWindow())
+    if "trigger.idle" in kinds:
+        from .behavior import idle_seconds
+        s["idle"] = idle_seconds()
+    if "trigger.battery" in kinds:
+        s["battery"] = _battery()
+    if net:
+        s["online"] = _is_online()
+    s["files"] = {}
+    for key, p in nodes:
+        d = _folder(p.get("folder"))
+        try:
+            s["files"][key] = {e.path for e in os.scandir(d) if e.is_file()
+                               and fnmatch.fnmatch(e.name.lower(), str(p.get("mask") or "*").lower())
+                               and not e.name.lower().endswith(_PARTIAL)}
+        except OSError:
+            s["files"][key] = set()
+    return s
+
+
+def _edge(key, on):
+    """Сработать один раз на переходе «нет → да»."""
+    was = _watch.get(key)
+    _watch[key] = bool(on)
+    return bool(on) and was is False
+
+
+def _watch_fires(c, n, s):
+    """Что должно сработать для узла-наблюдателя: список наборов переменных (обычно 0 или 1)."""
+    t, p, key = n["type"], n["params"], (c["id"], n["id"])
+    if t == "trigger.process":
+        names = [x.strip().lower().removesuffix(".exe") for x in str(p.get("name", "")).split(",") if x.strip()]
+        hit = next((x for x in names if x in s["procs"]), None)
+        return [{"process": hit}] if _edge(key, hit) else []
+    if t == "trigger.window":
+        title = str(p.get("title", "")).strip().lower()
+        on = bool(title) and title in s["window"].lower()
+        return [{"window": s["window"]}] if _edge(key, on) else []
+    if t == "trigger.idle":
+        return [{"idle": str(int(s["idle"] // 60))}] if _edge(key, s["idle"] >= _num(p.get("minutes") or 15) * 60) else []
+    if t == "trigger.battery":
+        b = s["battery"]
+        on = bool(b) and not b[1] and b[0] <= _num(p.get("below") or 20)
+        return [{"battery": str(int(b[0]))}] if _edge(key, on) else []
+    if t == "trigger.network":
+        if s.get("online") is None:
+            return []
+        lost = str(p.get("event", "")).strip().lower().startswith(("проп", "lost", "off", "нет"))
+        return [{}] if _edge(key, s["online"] != lost) else []
+    if t == "trigger.file":
+        now, was = s["files"].get(key, set()), _watch.get(key)
+        _watch[key] = now
+        if was is None:
+            return []
+        from pathlib import Path
+        return [{"file": f, "filename": Path(f).name} for f in sorted(now - was)[:5]]
+    return []
+
+
+@scheduler.on_tick
+async def _watch_tick(now):
+    if now - _watch_at["fast"] < WATCH_EVERY:
+        return
+    _watch_at["fast"] = now
+    todo = [(c, n) for c in all_commands() if c["enabled"] for n in c["graph"]["nodes"] if n["type"] in WATCH]
+    if not todo:
+        return
+    kinds = {n["type"] for _, n in todo}
+    net = "trigger.network" in kinds and now - _watch_at["net"] >= NET_EVERY
+    if net:
+        _watch_at["net"] = now
+    files = [((c["id"], n["id"]), n["params"]) for c, n in todo if n["type"] == "trigger.file"]
+    s = await asyncio.to_thread(_snapshot, kinds, files, net)
+    if not net:
+        s["online"] = None                                      # сеть не перепроверяли — её узлы молчат
+    for c, n in todo:
+        for vars in _watch_fires(c, n, s):
+            asyncio.create_task(run_command(c["id"], n["type"], vars, source="watch"))
 
 
 # --- шаблоны: готовые сценарии в один клик (совет ИИ: «простой сценарий — за 15 секунд») ---
@@ -586,8 +869,25 @@ STEP_HELP = "; ".join(f"{k}({', '.join(v[2])})" for k, v in NODE_TYPES.items() i
              "hotkey": tools.S("Горячая клавиша в формате Electron, например 'Alt+Shift+T' (необязательно)"),
              "steps": {"type": "array", "items": {"type": "object", "properties": {
                  "type": {"type": "string"}, "params": {"type": "object"}}, "required": ["type"]}}},
-            ["name", "steps"])
+            ["name", "steps"], ask=True)
 def create_command(name, steps, phrase=None, hotkey=None):
+    from .tools.memory import RULE_LIKE
+    name = " ".join(str(name or "").split())
+    if not name or len(name) > 60:
+        return {"error": "имя команды — от 1 до 60 символов"}
+    if RULE_LIKE.search(name):
+        return {"error": "имя похоже на правило для тебя — назови команду по делу"}
+    if phrase:
+        # фраза из одной переменной («{x}») совпадает с любой репликой и навсегда перехватывает её у ИИ
+        for ph in str(phrase).split(";"):
+            bare = re.sub(r"\{[\wа-яА-ЯёЁ]+\}", "", ph)
+            if not re.search(r"[A-Za-zА-Яа-яЁё]", bare):
+                return {"error": "фраза не должна состоять только из {переменной} — она совпадёт с любой репликой"}
+    if hotkey:
+        # Electron регистрирует и одиночные клавиши: «Enter» или «Ctrl+V» отобрали бы клавишу у всей системы
+        parts = [x for x in re.split(r"\+", str(hotkey)) if x.strip()]
+        if len(parts) < 3:
+            return {"error": "горячая клавиша должна включать два модификатора, например Ctrl+Alt+T"}
     if hotkey:
         trig = {"type": "trigger.hotkey", "params": {"accelerator": hotkey}}
     elif phrase:
@@ -597,6 +897,11 @@ def create_command(name, steps, phrase=None, hotkey=None):
     bad = [s["type"] for s in steps if s["type"] not in NODE_TYPES]
     if bad:
         return {"error": f"неизвестные шаги: {bad}"}
+    # сохранённая команда потом сработает от фразы или клавиши уже без подтверждения — опасное в ней ставит только хозяин
+    risky = [s["type"] for s in steps if s["type"] in DANGER_STEPS or (s["type"] == "act.tool" and getattr(
+        tools.REGISTRY.get((s.get("params") or {}).get("name")), "danger", False))]
+    if risky:
+        return {"error": f"шаги {risky} опасные: такую команду хозяин собирает сам во вкладке «Команды»"}
     g = linear_graph(trig, steps)
     if phrase and hotkey:
         g["nodes"].append({"id": "nt", "type": "trigger.phrase", "params": {"phrases": phrase}, "x": 40, "y": 240})

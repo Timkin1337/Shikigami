@@ -1,7 +1,6 @@
 """Синтез речи: Silero (русские голоса, CPU, бесплатно для личного использования)."""
 import re
 import threading
-import urllib.request
 import wave
 from pathlib import Path
 
@@ -9,10 +8,13 @@ import numpy as np
 
 from ..config import ASCII_HOME, _cache as _cache_dir
 
-# Качает download-voices.bat (без VPN). Путь латиницей: torch.package открывает файл через fopen,
-# а тот не понимает кириллицу в пути (ASCII_HOME — core/config.py).
+# Качает download-voices.bat или модуль «Silero» (зеркало GitHub Releases). Путь латиницей:
+# torch.package открывает файл через fopen, а тот не понимает кириллицу в пути (ASCII_HOME — core/config.py).
 MODELS = ASCII_HOME / "silero"
-URLS = [(v, f"https://models.silero.ai/models/tts/ru/{v}.pt") for v in ("v5_6_ru", "v5_ru", "v4_ru")]
+# load() только перебирает локальные файлы, не скачивает их. v5_ru нет на GitHub-зеркале,
+# но версия оставлена для старых установок: если v5_6_ru не загрузился, она всё ещё может дать голос.
+URLS = [(v, f"https://github.com/Timkin1337/Shikigami/releases/download/voice-models-v1/{v}.pt")
+        for v in ("v5_6_ru", "v5_ru", "v4_ru")]
 SR = 48000
 
 UNITS = [(r"(\d)\s*%", r"\1 процентов"), (r"(\d)\s*°C?", r"\1 градусов"), (r"(\d)\s*ГБ", r"\1 гигабайт"),
@@ -45,6 +47,40 @@ def _num_words(text):
 SPOKEN = [(r"(?i)\bхмпф\b", "хм"), (r"(?i)\bхмф\b", "хм"), (r"(?i)\bмо-у\b", "моу"), (r"(?i)\bара-ара\b", "ара ара")]
 
 
+# Русские голоса латиницу не читают: «открой Minecraft» звучало как «открой» — название пропадало. Читаем по-русски.
+NAMES = {"minecraft": "майнкрафт", "youtube": "ютуб", "telegram": "телеграм", "discord": "дискорд", "windows": "виндоус",
+         "steam": "стим", "google": "гугл", "chrome": "хром", "github": "гитхаб", "shikigami": "шикигами", "wi-fi": "вай-фай",
+         "bluetooth": "блютус", "cyberpunk": "киберпанк", "dota": "дота", "spotify": "спотифай", "twitch": "твич",
+         "python": "пайтон", "word": "ворд", "excel": "эксель", "photoshop": "фотошоп", "firefox": "файрфокс", "edge": "эдж",
+         "tiktok": "тикток", "instagram": "инстаграм", "whatsapp": "вотсап", "obsidian": "обсидиан", "claude": "клод",
+         "nvidia": "энвидиа", "online": "онлайн", "ok": "окей", "game": "гейм", "the": "зе", "of": "оф", "and": "энд"}
+SPELL = dict(zip("abcdefghijklmnopqrstuvwxyz", "эй би си ди и эф джи эйч ай джей кей эл эм эн оу пи кью ар эс ти ю ви дабл-ю икс уай зет".split()))
+SOUNDS = [("tion", "шн"), ("sch", "ш"), ("sh", "ш"), ("ch", "ч"), ("th", "т"), ("ph", "ф"), ("ck", "к"), ("oo", "у"), ("ee", "и"),
+          ("ea", "и"), ("ou", "ау"), ("ow", "оу"), ("ai", "эй"), ("ay", "эй"), ("qu", "кв"), ("ce", "се"), ("ci", "си"), ("cy", "си"),
+          ("x", "кс"), ("j", "дж")] + list(zip("abcdefghiklmnopqrstuvwyz", "абкдефгхиклмнопкрстувви з".replace(" ", "")))
+
+
+# немое «e» на конце: gate → гейт, life → лайф, а не «гате» и «лифе»
+ENDS = [(r"ate\b", "ейт"), (r"ake\b", "ейк"), (r"ame\b", "ейм"), (r"ace\b", "ейс"), (r"ife\b", "айф"), (r"ike\b", "айк"),
+        (r"ine\b", "айн"), (r"ime\b", "айм"), (r"ew\b", "ью"), (r"ey\b", "и"), (r"(?<=[bcdfgklmnprstvz])e\b", "")]
+
+
+def _latin_ru(word):
+    """Латинское слово русскими буквами: известное название — из словаря, сокращение (PC, VRM) — по буквам,
+    остальное — по звукам. shortcut: чтение приблизительное («Borderlands» → «бордерландс»); резать слух начнёт —
+    дописать слово в NAMES."""
+    low = word.lower()
+    if low in NAMES:
+        return NAMES[low]
+    if word.isupper() and len(word) <= 4:
+        return "-".join(SPELL[c] for c in low if c in SPELL)
+    for pat, rep in ENDS:
+        low = re.sub(pat, rep, low)
+    for a, b in SOUNDS:
+        low = low.replace(a, b)
+    return low.replace("'", "")
+
+
 def normalize(text):
     for pat, rep in SPOKEN:          # междометия, которые синтез читал по буквам («Х-М-П-Ф»)
         text = re.sub(pat, rep, text)
@@ -52,6 +88,7 @@ def normalize(text):
     for pat, rep in UNITS if lang() == "ru" else UNITS_EN:
         text = re.sub(pat, rep, text)
     if lang() == "ru":
+        text = re.sub(r"[A-Za-z][A-Za-z'\-]*", lambda m: _latin_ru(m.group(0)), text)
         text = _num_words(text)
     text = re.sub(r"[«»\"“”()\[\]]", "", text)
     text = text.replace("—", ", ").replace("…", ".")
@@ -70,16 +107,11 @@ class SileroTTS:
         torch.set_num_threads(4)
         MODELS.mkdir(parents=True, exist_ok=True)
         last = None
-        for ver, url in URLS:
+        for ver, _ in URLS:
             f = MODELS / f"{ver}.pt"
             if not f.exists():
                 continue
             try:
-                if not f.exists():
-                    print(f"скачиваю голосовую модель {ver}…", flush=True)
-                    tmp = f.with_suffix(".part")
-                    urllib.request.urlretrieve(url, tmp)
-                    tmp.rename(f)
                 imp = torch.package.PackageImporter(str(f))
                 self.model = imp.load_pickle("tts_models", "model")
                 self.model.to(torch.device("cpu"))
@@ -288,7 +320,7 @@ class EspeechTTS:
         except queue.Empty:
             raise TimeoutError(f"голос не ответил за {timeout:.0f} с")
         if line is None:
-            raise RuntimeError("процесс голоса завершился (см. data/espeech.log)")
+            raise RuntimeError("процесс голоса завершился (см. data/logs/espeech.log)")
         return json.loads(line)
 
     def _start(self):
@@ -304,7 +336,7 @@ class EspeechTTS:
         if (_cache / "ffmpeg").exists():         # pydub внутри f5-tts ищет ffmpeg в PATH
             env["PATH"] = str(_cache / "ffmpeg") + os.pathsep + env.get("PATH", "")
         flags = 0x08000000 | 0x00004000          # без окна, BELOW_NORMAL_PRIORITY
-        log = open(ROOT / "data" / "espeech.log", "a", encoding="utf-8")
+        log = open(ROOT / "data" / "logs" / "espeech.log", "a", encoding="utf-8")
         self.p = subprocess.Popen([str(py), str(Path(__file__).with_name("espeech_worker.py")), str(voice),
                                    config.get("voice.espeech_device", "cuda")],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True,

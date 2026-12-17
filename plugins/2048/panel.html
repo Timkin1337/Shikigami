@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>2048 с {name}</title>
+<style>
+  :root { --bg: #0e0b09; --glass: rgba(255,240,225,.06); --line: rgba(255,200,150,.16); --text: #f3e9df;
+    --muted: #b3a294; --accent: #f0a03c; --her: #ff8fb1; --me: #8fd3ff; --font: "Segoe UI Variable","Segoe UI",system-ui; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--font);
+    display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px; }
+  .btn { background: var(--glass); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+    padding: 8px 16px; font: inherit; cursor: pointer; transition: background .15s, border-color .15s; }
+  .btn.primary { background: rgba(240,160,60,.18); border-color: var(--accent); }
+  .btn:hover { border-color: var(--accent); }
+  .score { display: flex; gap: 18px; color: var(--muted); font-size: 14px; }
+  .score b { color: var(--text); }
+  .msg { min-height: 24px; color: var(--accent); text-align: center; max-width: 520px; }
+  #grid { display: grid; grid-template: repeat(4, 1fr) / repeat(4, 1fr); gap: 8px; width: min(88vw, 380px); aspect-ratio: 1;
+    padding: 8px; background: var(--glass); border: 1px solid var(--line); border-radius: 16px; touch-action: none; }
+  #grid div { border-radius: 10px; background: rgba(0,0,0,.3); display: grid; place-items: center; font-weight: 700;
+    font-size: clamp(16px, 6vw, 30px); user-select: none; transition: background .12s; }
+  #grid div.new { animation: pop .2s ease-out; }
+  @keyframes pop { from { transform: scale(.5); } to { transform: none; } }
+  .hint { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<script src="/ui/i18n.js"></script>
+<div class="score">Очки: <b id="pts">0</b> · рекорд: <b id="best">0</b> · лучшая плитка: <b id="maxt">0</b></div>
+<div id="grid"></div>
+<div class="msg" id="msg"></div>
+<div class="hint">Стрелки, WASD или свайп</div>
+<button class="btn primary" id="new">Новая игра</button>
+<script>
+const API = "/api/plugins/2048";
+const $ = (s) => document.querySelector(s);
+const post = (p, body) => fetch(API + p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).then((r) => r.json());
+let b, pts, over, seen, fresh = -1;
+const cells = Array.from({ length: 16 }, () => $("#grid").appendChild(document.createElement("div")));
+const color = (v) => v ? `hsl(${30 - Math.log2(v) * 3}, ${40 + Math.log2(v) * 5}%, ${Math.max(28, 62 - Math.log2(v) * 3)}%)` : "";
+
+function spawn() {
+  const free = b.map((v, i) => v ? -1 : i).filter((i) => i >= 0);
+  fresh = free[Math.floor(Math.random() * free.length)];
+  b[fresh] = Math.random() < 0.9 ? 2 : 4;
+}
+function draw() {
+  b.forEach((v, i) => { const c = cells[i]; c.textContent = v || ""; c.style.background = color(v); c.style.color = v > 4 ? "#fff" : "#3a2a1c"; c.className = i === fresh ? "new" : ""; });
+  $("#pts").textContent = pts;
+}
+function show(r) { if (r.text) $("#msg").textContent = r.text; $("#best").textContent = r.score.best; $("#maxt").textContent = r.score.max_tile; }
+function start() { b = Array(16).fill(0); pts = 0; over = false; seen = new Set(); spawn(); spawn(); draw(); $("#msg").textContent = ""; post("/event", { kind: "start" }).then(show); }
+
+// сдвиг одной линии из 4 к её началу; возвращает [новая линия, очки]
+function slide(line) {
+  const v = line.filter(Boolean), out = []; let got = 0;
+  for (let i = 0; i < v.length; i++) {
+    if (v[i] === v[i + 1]) { out.push(v[i] * 2); got += v[i] * 2; i++; } else out.push(v[i]);
+  }
+  while (out.length < 4) out.push(0);
+  return [out, got];
+}
+const LINES = { left: (k) => [0, 1, 2, 3].map((j) => k * 4 + j), right: (k) => [3, 2, 1, 0].map((j) => k * 4 + j),
+  up: (k) => [0, 1, 2, 3].map((j) => j * 4 + k), down: (k) => [3, 2, 1, 0].map((j) => j * 4 + k) };
+function move(dir, nb = b) {
+  const next = nb.slice(); let got = 0;
+  for (let k = 0; k < 4; k++) { const idx = LINES[dir](k); const [l, g] = slide(idx.map((i) => nb[i])); idx.forEach((i, j) => (next[i] = l[j])); got += g; }
+  return [next, got, next.some((v, i) => v !== nb[i])];
+}
+function go(dir) {
+  if (over) return;
+  const [next, got, changed] = move(dir);
+  if (!changed) return;
+  b = next; pts += got; spawn(); draw();
+  const top = Math.max(...b);
+  if (top >= 128 && !seen.has(top)) { seen.add(top); post("/event", { kind: "tile", value: top }).then(show); }
+  if (!Object.keys(LINES).some((d) => move(d)[2])) { over = true; post("/event", { kind: "over", value: pts }).then(show); }
+}
+const KEYS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", a: "left", d: "right", w: "up", s: "down", ф: "left", в: "right", ц: "up", ы: "down" };
+document.onkeydown = (e) => { const d = KEYS[e.key] || KEYS[e.key.toLowerCase()]; if (d) { e.preventDefault(); go(d); } };
+let t0;
+$("#grid").onpointerdown = (e) => (t0 = [e.clientX, e.clientY]);
+$("#grid").onpointerup = (e) => {
+  if (!t0) return; const dx = e.clientX - t0[0], dy = e.clientY - t0[1]; t0 = null;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) > 25) go(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
+};
+$("#new").onclick = start;
+fetch(API + "/state").then((r) => r.json()).then(show);
+b = Array(16).fill(0); pts = 0; over = false; seen = new Set(); spawn(); spawn(); draw();   // поле сразу, без реплики
+// self-check слайда: [2,2,2,0] → [4,2,0,0], 4 очка
+console.assert(JSON.stringify(slide([2, 2, 2, 0])) === "[[4,2,0,0],4]", "2048 slide");
+</script>
+</body>
+</html>

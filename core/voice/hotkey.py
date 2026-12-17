@@ -36,6 +36,8 @@ class MSE(ctypes.Structure):
 
 _down = {"on": False}
 _capture = {"cb": None}          # режим «нажмите кнопку…» в настройках: следующее нажатие — новая кнопка
+_started = False
+_start_lock = threading.Lock()
 
 
 def _fire(name, down):
@@ -92,11 +94,18 @@ def _run():
 
 
 def start():
-    threading.Thread(target=_run, daemon=True, name="voice-hotkey").start()
+    """Один перехват на процесс, даже если голос перезапускали или кнопку назначают повторно."""
+    global _started
+    with _start_lock:
+        if _started:
+            return
+        _started = True
+        threading.Thread(target=_run, daemon=True, name="voice-hotkey").start()
 
 
 def capture(timeout=10):
     """Ждать следующего нажатия клавиши или кнопки мыши (Esc — отмена). Возвращает имя или None."""
+    start()             # назначение кнопки должно работать и когда микрофон/Whisper не запустился
     ev, out = threading.Event(), {}
 
     def cb(name):

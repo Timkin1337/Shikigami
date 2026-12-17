@@ -4,15 +4,33 @@
 (он съедает видеопамять, держать его постоянно незачем).
 """
 import asyncio
+import ipaddress
 import json
 import subprocess
 import time
 from collections import deque
 from pathlib import Path
+from urllib.parse import urlparse
 
 import aiohttp
 
+from . import modelrank
 from .config import config
+
+
+def _is_local_url(url):
+    """Свой ПК или домашняя сеть: такой сервер не лечим провайдерскими фокусами NVIDIA."""
+    try:
+        host = (urlparse(url or "").hostname or "").strip("[]").lower()
+    except ValueError:
+        return False
+    if host in ("localhost", "127.0.0.1", "::1"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+        return ip.is_private or ip.is_loopback or ip.is_link_local
+    except ValueError:
+        return False
 
 
 class LLMError(Exception):
@@ -113,22 +131,34 @@ async def detect_local():
     async def probe(app, base):
         try:
             async with aiohttp.ClientSession() as s:
-                async with s.get(base + "/models", timeout=aiohttp.ClientTimeout(total=2)) as r:
+                async with s.get(base + "/models", timeout=aiohttp.ClientTimeout(total=2), allow_redirects=False) as r:
                     if r.status != 200:
                         return None
                     ids = [m.get("id") for m in (await r.json()).get("data", []) if m.get("id")]
                     return {"app": app, "base_url": base, "models": ids}
         except Exception:
             return None
-    found = await asyncio.gather(*(probe(a, b) for a, b in KNOWN_LOCAL))
+    # LM Studio и другие локальные серверы могут работать на нестандартном порту.
+    targets = list(KNOWN_LOCAL)
+    saved = str(config.get("llm.providers.local.base_url") or "").strip().rstrip("/")
+    try:
+        u = urlparse(saved)
+        if (u.scheme in ("http", "https") and u.hostname in ("127.0.0.1", "::1", "localhost")
+                and u.username is None and not u.query and not u.fragment):
+            app = next((name for name, url in targets if url == saved), "Local")
+            targets = [(app, saved)] + [(name, url) for name, url in targets if url != saved]
+    except ValueError:
+        pass  # Неверный адрес не мешает проверке стандартных портов.
+    found = await asyncio.gather(*(probe(a, b) for a, b in targets))
     return [f for f in found if f]
 
 
 def no_brain():
     """«Мозга» нет вовсе: ни ключа NVIDIA, ни локальной модели — так у всех на первом запуске. Тогда ошибка не
     «облако перегружено, повторите через минутку», а прямо: куда вписать ключ."""
-    nv, loc = config.get("llm.providers.nvidia") or {}, config.get("llm.providers.local") or {}
-    return not config.secret(nv.get("api_key_env")) and not (loc.get("model") or loc.get("model_path"))
+    ps = config.get("llm.providers") or {}
+    loc = ps.get("local") or {}
+    return not any(config.secret(p.get("api_key_env")) for p in ps.values()) and not (loc.get("model") or loc.get("model_path"))
 
 
 def provider(name):
@@ -163,7 +193,7 @@ async def stream_chat(name, messages, tools=None, on_text=None, on_reasoning=Non
     # первый кусок ответа обычно приходит за секунды; 25 с тишины — модель перегружена, лучше сразу запасная
     # Локальный сервер после простоя выгружает модель (Ollama — через 5 минут, LM Studio — по своему таймеру) и на
     # следующий запрос сначала грузит её заново: это десятки секунд тишины, а не поломка. Ему ждём дольше.
-    local = any(h in p["base_url"] for h in ("127.0.0.1", "localhost", "[::1]"))
+    local = _is_local_url(p["base_url"])
     timeout = aiohttp.ClientTimeout(total=300, sock_read=180) if local else aiohttp.ClientTimeout(total=120, sock_read=25)
     async with aiohttp.ClientSession(timeout=timeout) as s:
         async with s.post(p["base_url"].rstrip("/") + "/chat/completions",
@@ -186,6 +216,8 @@ async def stream_chat(name, messages, tools=None, on_text=None, on_reasoning=Non
                         ev = json.loads(data)
                     except json.JSONDecodeError:
                         continue
+                    if ev.get("error"):
+                        raise LLMError(f"{name}: {str(ev['error'])[:300]}")
                     if not ev.get("choices"):
                         continue
                     d = ev["choices"][0].get("delta") or {}
@@ -307,7 +339,7 @@ async def auto_switch(name):
     except Exception:
         _status("Не достучалась до каталога моделей — проверьте интернет и ключ")
         return None
-    own = [m for m in PREFERRED if m in have and _usable(m)]
+    own = [m for m in dict.fromkeys([*modelrank.order(have), *PREFERRED]) if m in have and _usable(m)]
     rest = [m for m in have if m not in PREFERRED and _usable(m) and not any(k in m.lower() for k in NOT_CHAT)]
     m = None
     for group, label in ((own, "из проверенных"), (rest[:24], "из остального каталога")):
@@ -351,20 +383,39 @@ async def _bench(p, model, system):
                     if r.status in (404, 410):
                         _dead.add(model)
                     return None
-                ok = bool((await r.json())["choices"][0]["message"].get("tool_calls"))
+                ok = modelrank.weather_call((await r.json())["choices"][0]["message"])
     except Exception:
         return None
     return round(time.time() - t0, 1) if ok else None
 
 
+def pick_benchmarked(results, old, rank, mode="balanced"):
+    """Рейтинг сравниваем только среди моделей, ответивших на этом ПК."""
+    times = {m: sec for m, sec in results if sec is not None}
+    if not times:
+        return None
+    known = {r["id"]: r for r in rank if r.get("ok") and r["id"] in times}
+    weight = {"quality": .82, "fast": .20}.get(mode, .60) if known else 0
+    def points(mid):
+        row = known.get(mid, {})
+        quality = row.get("smart", row.get("score", 50))
+        return weight * quality + (1-weight) * 100 / (1 + times[mid]/3)
+    best = max(times, key=lambda m: (points(m), -times[m]))
+    if old in times and points(best) - points(old) < 4:
+        return old
+    return best
+
+
 async def auto_pick(name="nvidia", reason="плановая проверка", force=False):
-    """Замерить кандидатов и поставить самую быструю рабочую модель. Возвращает её имя или None.
+    """Замерить кандидатов и выбрать рабочую модель с учётом приоритета. Возвращает её имя или None.
     force — попросили явно (голосом/кнопкой): и при выключенном автоподборе."""
     if _pick["busy"] or not (force or config.get("llm.auto_model", True)):
         return None
     p = provider(name)
     if p.get("server_exe") or "nvidia" not in p.get("base_url", ""):
         return None
+    if not force and config.get(f"llm.manual_model.{name}"):
+        return None                     # модель выбрана руками в настройках — автоподбор её не перекрывает
     _pick["busy"] = True
     try:
         key = config.secret(p.get("api_key_env", ""))
@@ -379,26 +430,85 @@ async def auto_pick(name="nvidia", reason="плановая проверка", f
         from . import persona
         system = persona.system_prompt(True)                 # настоящий размер запроса — на коротком все быстрые
         results = []
-        for m in [m for m in PREFERRED if m in have and _usable(m)][:6]:
+        # список от сервера (проверил живые модели и скорость) важнее зашитого порядка; его нет — как раньше
+        candidates = modelrank.order(have) or [m for m in PREFERRED if m in have]
+        ranking = modelrank.cached()
+        priority = config.get("llm.priority","balanced")
+        if modelrank.fresh(ranking):
+            metrics = {m["id"]: m for m in ranking["models"] if m["ok"]}
+            def preference(mid):
+                row = metrics.get(mid, {})
+                value = -row.get("score", 0)
+                if priority == "quality":
+                    value = -row.get("smart", row.get("score", 0))
+                elif priority == "fast":
+                    value = row.get("ms", 120001)
+                return (row.get("tools") is False, value)
+            candidates.sort(key=preference)
+        old = p["model"]
+        pool = [m for m in candidates if _usable(m)][:6]
+        if old in have and old not in pool and _usable(old):
+            pool = pool[:5] + [old]
+        for m in pool:
             sec = await _bench(p, m, system)
             results.append((m, sec))
             print(f"автоподбор модели: {m} → {sec if sec is not None else 'не подходит'}", flush=True)
-        _pick.update(at=time.time(), slow=False, results=results)
-        ok = sorted((sec, m) for m, sec in results if sec is not None)
-        if not ok:
+        if priority != config.get("llm.priority", "balanced"):
+            _pick["at"] = 0
             return None
-        best = ok[0][1]
-        old = p["model"]
-        # меняем, только если заметно быстрее: иначе модель скакала бы от каждой случайной секунды
-        cur = next((sec for m, sec in results if m == old), None)
-        if best != old and (cur is None or ok[0][0] < cur * 0.7 - 1):
+        _pick.update(at=time.time(), slow=False, results=results)
+        data = modelrank.cached()
+        rank = data["models"] if modelrank.fresh(data) else []
+        best = pick_benchmarked(results, old, rank, config.get("llm.priority", "balanced"))
+        # Пока шли замеры, пользователь мог переключиться вручную.
+        if not best or provider(name).get("model") != old or (not force and (
+                config.get(f"llm.manual_model.{name}") or not config.get("llm.auto_model", True))):
+            return None
+        if best != old:
             config.update({"llm": {"providers": {name: {"model": best}}}})
             print(f"автоподбор: {old} → {best} ({reason})", flush=True)
             from . import bus
-            bus.emit("notify", title="Модель ИИ", text=f"Переключилась на более быструю: {best.split('/')[-1]} ({ok[0][0]} с)")
+            bus.emit("llm.picked", model=best)
+            bus.emit("notify", title="Модель ИИ", text=f"Выбрана {best.split('/')[-1]} ({dict(results)[best]} с)")
         return best
     finally:
         _pick["busy"] = False
+
+
+async def catalog(name):
+    """Живой каталог моделей провайдера для выбора в настройках (OpenAI-совместимый /models: NVIDIA, Mistral…).
+    Для NVIDIA добавляем оценки нашего models.json: скорость, инструменты, лучшая. Ошибка — понятным текстом,
+    чтобы человек мог просто вписать модель руками."""
+    p = provider(name)
+    base = (p.get("base_url") or "").rstrip("/")
+    if not base:
+        return {"ok": False, "error": "у этого сервиса не задан адрес"}
+    key = config.secret(p.get("api_key_env", ""))
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as s:
+            async with s.get(base + "/models", headers={"Authorization": f"Bearer {key}"} if key else {}) as r:
+                if r.status != 200:
+                    return {"ok": False, "error": f"сервис ответил HTTP {r.status}: {(await r.text())[:200]}"}
+                data = await r.json()
+    except Exception as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+    ids = [m.get("id") for m in data.get("data", []) if isinstance(m, dict) and m.get("id")] if isinstance(data, dict) else []
+    if not ids:
+        return {"ok": False, "error": "сервис не отдал список моделей (возможно, /models не поддерживается)"}
+    cached = modelrank.cached() if name == "nvidia" else None
+    if not modelrank.fresh(cached):
+        cached = None
+    rank = {m["id"]: m for m in (cached or {}).get("models", [])}
+    best = (cached or {}).get("best")
+    rows = []
+    for mid in ids:
+        r = rank.get(mid) or {}
+        rows.append({"id": mid, "best": mid == best, "score": r.get("score"), "ms": r.get("ms"),
+                     "tools": r.get("tools"), "ok": r.get("ok"), "smart": r.get("smart")})
+    # с оценками — от лучших к худшим, без них — по алфавиту; оценённые, но неживые — вниз
+    rows.sort(key=lambda x: (x["score"] is None, x["ok"] is False, -(x["score"] or 0), x["id"]))
+    return {"ok": True, "provider": name, "current": p.get("model"), "models": rows, "best": best,
+            "rank_updated": (cached or {}).get("updated"), "manual": bool(config.get(f"llm.manual_model.{name}"))}
 
 
 def note_slow(seconds):
@@ -410,6 +520,11 @@ def note_slow(seconds):
 async def auto_pick_loop():
     await asyncio.sleep(30)                                  # не мешаем запуску: Whisper и голос грузятся первыми
     while True:
+        if modelrank.stale():               # только по явному согласию хозяина, и только один публичный файл
+            try:
+                await modelrank.refresh()
+            except Exception as e:
+                print("список моделей не обновился:", e, flush=True)
         due = time.time() - _pick["at"] > PICK_EVERY
         if due or (_pick["slow"] and time.time() - _pick["at"] > 300):
             try:
@@ -490,13 +605,16 @@ async def chat(messages, tools=None, on_text=None, on_reasoning=None, on_switch=
                 return res, name
             except (aiohttp.ClientError, asyncio.TimeoutError, LLMError) as e:
                 errors.append(f"{name}: {e}")
+                # локальный сервер (LM Studio, Ollama, llama.cpp) не подменяем чужой моделью: у него в каталоге
+                # свои имена, и auto_switch/_detour с именами NVIDIA только ломали настройку после простоя
+                local = _is_local_url(provider(name).get("base_url", ""))
                 if "429" in str(e) and attempt == 0:
                     await asyncio.sleep(5)
                     continue
-                if _gone(e) and attempt == 0 and not provider(name).get("server_exe") and await auto_switch(name):
+                if not local and _gone(e) and attempt == 0 and not provider(name).get("server_exe") and await auto_switch(name):
                     continue                 # нашлась замена — повторяем тот же запрос на ней
                 slow = isinstance(e, asyncio.TimeoutError) or "Timeout" in str(e)
-                if (slow or "HTTP 5" in str(e) and attempt == 1) and not provider(name).get("server_exe"):
+                if not local and (slow or "HTTP 5" in str(e) and attempt == 1) and not provider(name).get("server_exe"):
                     res = await _detour(name, messages, tools, on_text, on_reasoning, max_tokens, temperature, errors)
                     if res:
                         return res, name

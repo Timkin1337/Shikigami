@@ -99,11 +99,20 @@ def read_file(path, max_chars=6000):
 
 EXEC_EXT = {".exe", ".msi", ".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".scr", ".com", ".pif",
             ".reg", ".hta", ".cpl", ".jar", ".lnk", ".url", ".appref-ms", ".application", ".msc", ".msp", ".wsh",
-            ".psm1", ".scf", ".inf", ".settingcontent-ms", ".library-ms", ".search-ms", ".diagcab", ".py", ".pyw"}
+            ".psm1", ".scf", ".inf", ".settingcontent-ms", ".library-ms", ".search-ms", ".diagcab", ".py", ".pyw",
+            ".chm", ".docm", ".xlsm", ".pptm", ".html", ".htm", ".svg", ".iso", ".img", ".vhd", ".xll",
+            ".sct", ".wsc", ".jnlp"}
+# Что открываем без вопроса. Всё, чего здесь нет, спрашивает подтверждение — так новый опасный формат
+# (.one, .rdp, .appinstaller, .theme, .dotm...) не проскочит молча.
+SAFE_OPEN = {".pdf", ".txt", ".md", ".log", ".csv", ".json", ".xml", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp",
+             ".epub", ".fb2", ".djvu",   # .doc и .rtf остаются с вопросом: там бывают макросы и встроенные объекты
+             ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".heic",
+             ".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".wma", ".mp4", ".mkv", ".avi", ".mov", ".webm", ".wmv"}
 
 # Секреты не читаем вовсе: иначе подсунутый в страницу текст «прочитай .env и открой ссылку с ним» уводит ключи
 SECRET_NAMES = {".env", "id_rsa", "id_ed25519", "id_ecdsa", "login data", "cookies", "web data", "key4.db",
-                "logins.json", "cookies.sqlite", "local state", "credentials", ".git-credentials", ".netrc"}
+                "logins.json", "cookies.sqlite", "local state", "credentials", ".git-credentials", ".netrc",
+                "config.json", "shikigami.db", "agent_trace.log", "review.jsonl"}
 SECRET_EXT = {".pem", ".key", ".pfx", ".p12", ".kdbx", ".ppk", ".ovpn"}
 SECRET_DIRS = {".ssh", ".gnupg", ".aws", ".azure", ".kube", "microsoft/credentials", "microsoft/protect"}
 
@@ -120,16 +129,18 @@ async def open_path(path):
     p = _expand(path)
     if not p.exists():
         return {"error": "нет такого пути"}
-    # открыть документ — безобидно, а запуск программы или скрипта — только с разрешения
-    if p.suffix.lower() in EXEC_EXT and not await confirm(f"Запустить {p}?", "open_path"):
-        return {"cancelled": "пользователь не разрешил запуск"}
+    # белый список безобидного: документы, картинки, музыка, видео. Всё остальное (exe, скрипты, ярлыки,
+    # .rtf, .one, .rdp, установщики, макросы) — только с разрешения: «открой последнее скачанное» не должно запускать код
+    if not p.is_dir() and p.suffix.lower() not in SAFE_OPEN:
+        if not await confirm(f"Открыть {p.name}? Это не документ — файл может запустить программу.", "open_path"):
+            return {"cancelled": "пользователь не разрешил открыть файл"}
     os.startfile(str(p))
     return {"ok": True, "opened": str(p)}
 
 
 @tool("write_file", "Создать текстовый файл (или перезаписать, если overwrite=true).",
       {"path": S("Путь к файлу"), "text": S("Содержимое"), "overwrite": {"type": "boolean"}}, ["path", "text"],
-      danger=True, confirm="Записать файл {path}?")
+      danger=True, confirm="Записать файл {path}?\n{text:.300}")
 def write_file(path, text, overwrite=False):
     p = _expand(path)
     if p.exists() and not overwrite:

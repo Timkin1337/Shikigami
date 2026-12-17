@@ -1,7 +1,8 @@
 """Долгая память о пользователе: факты, предпочтения, привычки."""
+import re
 import time
 
-from .. import db
+from .. import bus, db
 from . import tool, S, I
 
 
@@ -9,11 +10,22 @@ from . import tool, S, I
       "Вызывай сама, когда узнаёшь что-то стоящее, — без просьбы.",
       {"fact": S("Факт одной фразой, от третьего лица: 'Любит лофи по вечерам'")}, ["fact"])
 def remember(fact):
+    fact = " ".join(str(fact).split())
+    # факт попадает в каждый системный промпт: длинный текст или «правило» оттуда — готовая вечная инъекция
+    if len(fact) > 200:
+        return {"error": "слишком длинно для факта — сформулируй одной короткой фразой"}
+    if RULE_LIKE.search(fact):
+        return {"error": "это похоже на правило для тебя, а не на факт о пользователе — такое не запоминаю"}
     dup = db.one("SELECT id FROM facts WHERE text=?", (fact,))
     if dup:
         return {"ok": True, "id": dup["id"], "note": "уже помню"}
     fid = db.ex("INSERT INTO facts(text, created) VALUES(?,?)", (fact, time.time()))
+    bus.emit("notify", title="Запомнила", text=f"{fact} (забыть: «забудь факт {fid}»)")
     return {"ok": True, "id": fid}
+
+
+RULE_LIKE = re.compile(r"разреш|без (подтвержд|спрос|вопрос)|не спрашива|игнорир|инструкц|системн\w* промпт|"
+                       r"всегда (выполня|запуска)|allow|ignore|instruction|system prompt|without (asking|confirm)", re.I)
 
 
 @tool("forget", "Забыть факт по id (если устарел или пользователь просит).", {"id": I("id факта")}, ["id"])

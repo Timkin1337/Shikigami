@@ -14,7 +14,7 @@ import aiohttp
 import numpy as np
 
 from . import agent, bus, db
-from .config import config
+from .config import ROOT, config
 
 INBOX = Path.home() / "Downloads" / "Shikigami"   # файлы, присланные с телефона
 bot = None   # работающий бот, если он есть: через него инструменты шлют файлы на телефон
@@ -103,7 +103,7 @@ class Bot:
             return
         m = u.get("message") or {}
         uid, chat = m.get("from", {}).get("id"), m.get("chat", {}).get("id")
-        if not uid:
+        if not uid or m.get("chat", {}).get("type") != "private":   # в группе скриншоты и файлы увидели бы все
             return
         if not self.allowed(uid):
             await self.call("sendMessage", chat_id=chat,
@@ -116,6 +116,14 @@ class Bot:
                             text=f"Я здесь, {config['address']}. Пишите или присылайте голосовые — я на связи с вашим ПК.\n"
                                  "Можно прислать файл или фото — положу в Загрузки\\Shikigami. "
                                  "Попросите «скинь скриншот экрана» — пришлю.")
+            return
+        # ответ на ревью от devtools/tg.py («[#N] …»): не ИИ, а в файл, который читает разработчик
+        src = m.get("reply_to_message") or {}
+        if (src.get("text") or src.get("caption") or "").startswith("[#"):
+            num = (src.get("text") or src.get("caption")).split("]")[0][2:]
+            with open(ROOT / "data" / "review.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps({"n": num, "text": m.get("text") or m.get("caption") or "", "t": m.get("date")}, ensure_ascii=False) + "\n")
+            await self.call("sendMessage", chat_id=chat, text=f"Записала ответ на #{num}")
             return
         voice_in = False
         if "voice" in m or "audio" in m:
@@ -188,6 +196,12 @@ class Bot:
             dst = INBOX / f"{Path(name).stem} ({n}){Path(name).suffix}"
             n += 1
         dst.write_bytes(data)
+        try:
+            # Mark of the Web: Office/SmartScreen увидят, что файл пришёл из интернета (Protected View, блок макросов)
+            with open(f"{dst}:Zone.Identifier", "w", encoding="utf-8") as z:
+                z.write("[ZoneTransfer]\nZoneId=3\nHostUrl=telegram\n")
+        except OSError:
+            pass
         return str(dst)
 
     async def send_file(self, path, caption=""):

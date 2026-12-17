@@ -308,7 +308,7 @@ class Companion:
 
     async def on_chat(self, who, msg):
         me = st["player"]
-        if me and who != me:                       # командует только хозяин
+        if not me or who != me:                    # командует только хозяин; ник ещё не узнали — никто
             return
         rest = _addressed(msg)
         if rest is None:

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Кости с {name}</title>
+<style>
+  :root { --bg: #0e0b09; --glass: rgba(255,240,225,.06); --line: rgba(255,200,150,.16); --text: #f3e9df;
+    --muted: #b3a294; --accent: #f0a03c; --her: #ff8fb1; --me: #8fd3ff; --font: "Segoe UI Variable","Segoe UI",system-ui; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--font);
+    display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px; }
+  .btn { background: var(--glass); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+    padding: 8px 16px; font: inherit; cursor: pointer; transition: background .15s, border-color .15s; }
+  .btn.primary { background: rgba(240,160,60,.18); border-color: var(--accent); }
+  .btn:hover:not(:disabled) { border-color: var(--accent); }
+  .btn:disabled { opacity: .35; cursor: default; }
+  .score { display: flex; gap: 18px; color: var(--muted); font-size: 14px; }
+  .score b { color: var(--text); }
+  .msg { min-height: 24px; color: var(--accent); text-align: center; max-width: 520px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; }
+  .bars { width: min(92vw, 420px); display: flex; flex-direction: column; gap: 8px; }
+  .bar { height: 22px; border-radius: 11px; background: var(--glass); border: 1px solid var(--line); overflow: hidden; position: relative; }
+  .bar i { display: block; height: 100%; transition: width .3s; }
+  .bar span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; }
+  #die { font-size: 84px; line-height: 1; min-height: 90px; }
+  #die.roll { animation: spin .35s ease-out; }
+  @keyframes spin { from { transform: rotate(-200deg) scale(.6); } to { transform: none; } }
+  #turn { color: var(--muted); }
+  #log { color: var(--muted); font-size: 13px; text-align: center; white-space: pre-line; }
+</style>
+</head>
+<body>
+<script src="/ui/i18n.js"></script>
+<div class="score">Партии — вы: <b id="s-me">0</b> · {name}: <b id="s-her">0</b></div>
+<div class="bars">
+  <div class="bar"><i id="b-me" style="background:var(--me)"></i><span id="t-me"></span></div>
+  <div class="bar"><i id="b-her" style="background:var(--her)"></i><span id="t-her"></span></div>
+</div>
+<div id="die">🎲</div>
+<div id="turn"></div>
+<div class="msg" id="msg">Нажмите «Новая игра».</div>
+<div class="row">
+  <button class="btn primary" id="roll">Бросить</button>
+  <button class="btn" id="hold">Забрать очки</button>
+  <button class="btn" id="new">Новая игра</button>
+</div>
+<div id="log"></div>
+<script>
+const API = "/api/plugins/dice";
+const $ = (s) => document.querySelector(s);
+const post = (p) => fetch(API + p, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then((r) => r.json());
+const FACE = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let busy = false;
+function face(n) { const d = $("#die"); d.classList.remove("roll"); void d.offsetWidth; d.classList.add("roll"); d.textContent = FACE[n]; }
+function draw(s) {
+  for (const who of ["me", "her"]) {
+    const pend = who === "me" ? s.turn_pts : 0;
+    $("#b-" + who).style.width = Math.min(100, ((s[who] + pend) / s.goal) * 100) + "%";
+    $("#t-" + who).textContent = `${who === "me" ? "Вы" : "{name}"}: ${s[who]}${pend ? " + " + pend : ""} / ${s.goal}`;
+  }
+  $("#turn").textContent = s.over ? (s.over === "me" ? "Вы победили!" : "Победила {name}.") : s.turn_pts ? `За ход: ${s.turn_pts}` : "Ваш ход";
+  $("#log").textContent = s.log.slice().reverse().join("\n");
+  $("#roll").disabled = $("#hold").disabled = !!s.over || busy;
+  $("#hold").disabled ||= !s.turn_pts;
+  $("#s-me").textContent = s.score.me; $("#s-her").textContent = s.score.her;
+}
+async function act(p) {
+  if (busy) return; busy = true;
+  const s = await post(p);
+  if (p === "/roll" && s.last) face(s.last);
+  if (s.her_rolls.length) {                 // её ход: показываем броски по одному
+    $("#roll").disabled = $("#hold").disabled = true;
+    $("#turn").textContent = "Ходит {name}…";
+    await wait(700);
+    for (const r of s.her_rolls) { face(r); await wait(650); }
+  }
+  busy = false;
+  if (s.text) $("#msg").textContent = s.text;
+  draw(s);
+}
+$("#roll").onclick = () => act("/roll");
+$("#hold").onclick = () => act("/hold");
+$("#new").onclick = () => act("/new");
+document.onkeydown = (e) => { if (e.code === "Space") { e.preventDefault(); act("/roll"); } if (e.key === "Enter") act("/hold"); };
+fetch(API + "/state").then((r) => r.json()).then(draw);
+</script>
+</body>
+</html>

@@ -154,3 +154,65 @@ k.recordClip = async (sec = 3, name = "clip.webm", scale = 2, fps = 30) => {
   const res = await fetch("/api/debug/recording?name=" + encodeURIComponent(name), { method: "POST", body: blob });
   return res.json();
 };
+
+// import("/ui/avatar-debug.js").then(() => __k.rig(true)); __k.rig(false)
+k.rig = (visible = true) => {
+  document.getElementById("arm-rig")?.remove();
+  k.drawRig = null;
+  if (!visible) return;
+  const canvas = document.createElement("canvas");
+  canvas.id = "arm-rig";
+  canvas.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:9";
+  document.body.append(canvas);
+  const g = canvas.getContext("2d");
+  const point = name => k.B[name]?.getWorldPosition(new k.THREE.Vector3());
+  function screen(p) {
+    const t = p.clone().project(k.camera);
+    return [(1+t.x)*innerWidth/2,(1-t.y)*innerHeight/2];
+  }
+  let rigModel, height;
+  k.drawRig = () => {
+    if (canvas.width !== innerWidth || canvas.height !== innerHeight) {
+      canvas.width = innerWidth; canvas.height = innerHeight;
+    }
+    g.clearRect(0,0,canvas.width,canvas.height);
+    if (!k.vrm) return;
+    const hips=point("hips"), chest=point("upperChest") || point("chest");
+    if (!hips || !chest) return;
+    const palms=[];
+    if (rigModel !== k.vrm) {
+      rigModel = k.vrm;
+      height = new k.THREE.Box3().setFromObject(rigModel.scene).getSize(new k.THREE.Vector3()).y;
+    }
+    const h = height;
+    const segments=[[hips,chest,.062],...["left","right"].map(s=>[point(s+"UpperLeg"),point(s+"LowerLeg"),.05])]
+      .filter(([a,b])=>a && b);
+    function line(a,b,width,color) {
+      g.lineWidth=width; g.lineCap="round"; g.strokeStyle=color;
+      g.beginPath(); g.moveTo(...screen(a)); g.lineTo(...screen(b)); g.stroke();
+    }
+    for (const [a,b,r] of segments) {
+      const px = Math.abs(screen(a)[0]-screen(a.clone().add(new k.THREE.Vector3(h*r,0,0)))[0]);
+      line(a,b,px*2,"#39c0ff40");
+    }
+    for (const side of ["left","right"]) {
+      const upper=point(side+"UpperArm"), lower=point(side+"LowerArm"), wrist=point(side+"Hand");
+      if (!upper || !lower || !wrist) continue;
+      line(upper,lower,3,"#fdb855");
+      line(lower,wrist,3,"#fdb855");
+      for (let i=0;i<=4;i++) {
+        const p=lower.clone().lerp(wrist,i/4);
+        const inside=segments.some(([a,b,r])=>new k.THREE.Line3(a,b).closestPointToPoint(p,true,new k.THREE.Vector3()).distanceTo(p)<h*(r+.014-i*.001));
+        g.fillStyle=inside?"#ff3855":"#63ffbb";
+        g.beginPath();g.arc(...screen(p),4,0,Math.PI*2);g.fill();
+      }
+      palms.push(wrist.lerp(point(side+"MiddleProximal") || wrist,.6));
+    }
+    if (palms.length===2) {
+      const d=palms[0].distanceTo(palms[1]);
+      line(...palms,2,d<.055?"#ff3855":"#62ffbf");
+      g.fillStyle="white";g.font="bold 14px monospace";
+      g.fillText("Palms "+Math.round(d*1000)+" mm",12,innerHeight-20);
+    }
+  };
+};

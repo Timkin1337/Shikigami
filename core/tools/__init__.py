@@ -126,4 +126,4 @@ async def run(name, args):
 
 
 def load_all():
-    from . import apps, files, web, system, everyday, memory, avatar, phone, shikigami, vision  # noqa: F401 — регистрируются при импорте
+    from . import apps, files, web, system, everyday, memory, avatar, phone, shikigami, vision, extra  # noqa: F401 — регистрируются при импорте

@@ -6,22 +6,52 @@ const api = (p, o = {}) => fetch(p, { headers: { "Content-Type": "application/js
 
 const PORT_NAMES = { out: "", true: "да", false: "нет", body: "тело", done: "после" };
 const CHECK_NAMES = { process_running: "процесс запущен", window_open: "окно открыто", time_between: "время между (09:00-18:00)",
-  clipboard_contains: "в буфере есть текст", var_equals: "переменная равна (x=1)", ai_yes: "ИИ ответит «да» на вопрос" };
+  clipboard_contains: "в буфере есть текст", var_equals: "переменная равна (x=1)", ai_yes: "ИИ ответит «да» на вопрос",
+  weekday: "сегодня день недели (сб,вс)", idle_more: "простой больше N минут", battery_below: "батарея ниже N %",
+  online: "есть интернет" };
 const NODE_W = 200;
+
+// На схеме и в списках — человекочитаемые обозначения, а не сырые {плейсхолдеры}:
+// «Спросить ИИ → {ai}» читается как «Спросить ИИ → ‹ответ ИИ›». В полях редактирования
+// остаются настоящие {имена} — по ним движок подставляет значения, там менять нельзя.
+const VAR_NAMES = {
+  ai: "ответ ИИ", result: "результат", clipboard: "буфер обмена", time: "время", date: "дата",
+  user: "имя хозяина", address: "обращение", name: "имя", process: "программа", window: "заголовок окна",
+  file: "путь к файлу", filename: "имя файла", battery: "заряд", i: "номер повтора", запрос: "запрос",
+};
+function humanVars(s) {
+  return String(s ?? "").replace(/\{([^{}]{1,40})\}/g, (_, v) => `‹${VAR_NAMES[v] || v}›`);
+}
 
 let types = null, checks = [], cmd = null, selected = null, inited = false;
 let pan = { x: 0, y: 0 }, zoom = 1, drag = null, link = null, dirty = false;
 
+let saving = false, changeNumber = 0, listRequest = 0;
+const status = text => $("#cmd-status").textContent = window.i18n?.t?.(text) ?? text;
+function modified() {
+  changeNumber++;
+  dirty = true;
+  status("Не сохранено");
+}
+function canReplace() {
+  return !saving && (!dirty || confirm("Есть несохранённые изменения. Перейти без сохранения?"));
+}
+
 export async function initCommands() {
   if (!inited) {
     inited = true;
-    const t = await api("/api/commands/types");
+    const t = await api("/api/commands/types").catch(() => null);
+    if (!t?.types || !Array.isArray(t.if_checks)) {
+      inited = false;
+      $("#cmd-groups").textContent = "Не удалось загрузить команды. Откройте раздел ещё раз.";
+      return;
+    }
     types = t.types; checks = t.if_checks;
     buildPalette();
     bindCanvas();
     bindToolbar();
   }
-  await loadList(cmd?.id);
+  await loadList(cmd?.id, dirty);
 }
 
 export function onCommandEvent(m) {
@@ -34,33 +64,41 @@ export function onCommandEvent(m) {
 
 // ---------- список ----------
 async function loadList(selectId, keepCurrent) {
-  const list = await api("/api/commands");
-  const groups = {};
+  const request = ++listRequest;
+  const list = await api("/api/commands").catch(() => null);
+  if (request !== listRequest) return;
+  if (!Array.isArray(list)) return status("Не удалось загрузить команды");
+  const groups = Object.create(null);
   for (const c of list) (groups[c.grp || "Без группы"] ??= []).push(c);
   $("#cmd-groups").innerHTML = Object.entries(groups).map(([g, cs]) => `<div class="cmd-group-title">${esc(g)}</div>` +
     cs.map((c) => `<div class="cmd-item ${c.id === cmd?.id ? "active" : ""}" data-id="${c.id}">
       <div>${c.enabled ? "" : "⏸ "}${esc(c.name)}</div><div class="muted">${esc(summary(c))}</div></div>`).join("")).join("");
-  if (keepCurrent && cmd) return;
+  if ((keepCurrent || dirty || saving) && cmd) return;
   const pick = list.find((c) => c.id === selectId) || list[0];
   pick ? open(pick) : open(blank());
 }
 function summary(c) {
   const t = c.graph.nodes.filter((n) => n.type.startsWith("trigger."));
   const acts = c.graph.nodes.length - t.length;
-  return t.map((n) => n.params.accelerator || n.params.phrases?.split(";")[0] || n.params.time || types?.[n.type]?.title).join(" · ") + ` → ${acts} шаг.`;
+  return humanVars(t.map((n) => n.params.accelerator || n.params.phrases?.split(";")[0] || n.params.time || n.params.name || n.params.title || n.params.folder || types?.[n.type]?.title).join(" · ")) + ` → ${acts} шаг.`;
 }
 $("#cmd-groups").onclick = async (e) => {
   const it = e.target.closest(".cmd-item");
   if (!it) return;
-  if (dirty && !confirm("Есть несохранённые изменения. Перейти без сохранения?")) return;
-  const list = await api("/api/commands");
-  open(list.find((c) => c.id === +it.dataset.id));
+  if (+it.dataset.id === cmd?.id || !canReplace()) return;
+  const request = ++listRequest, edit = changeNumber;
+  const list = await api("/api/commands").catch(() => null);
+  if (request !== listRequest || edit !== changeNumber || saving) return;
+  const pick = Array.isArray(list) && list.find(c => c.id === +it.dataset.id);
+  if (pick) open(pick); else status("Не удалось загрузить команды");
 };
 function blank() {
   return { id: null, name: "Новая команда", grp: "", enabled: 1,
     graph: { nodes: [{ id: "n0", type: "trigger.phrase", params: { phrases: "" }, x: 60, y: 120 }], edges: [] } };
 }
 function open(c) {
+  ++listRequest;
+  status("");
   cmd = structuredClone(c);
   selected = null; dirty = false; pan = { x: 0, y: 0 }; zoom = 1;
   $("#cmd-name").value = cmd.name;
@@ -79,7 +117,7 @@ function buildPalette() {
   $("#palette").innerHTML = `<input class="pal-search" id="pal-search" placeholder="Найти узел…">` +
     Object.entries(groups).map(([g, title]) => `<div class="pal-group g-${g}"><div class="pal-group-title">${ICON[g]} ${title}</div>` +
       Object.entries(types).filter(([, t]) => t.group === g)
-        .map(([k, t]) => `<div class="pal-item g-${g}" draggable="true" data-type="${k}" title="Клик — добавить, или перетащите на поле">${esc(t.title)}</div>`).join("") +
+        .map(([k, t]) => `<div class="pal-item g-${g}" draggable="true" data-type="${k}" title="Клик — добавить, или перетащите на поле">${esc(humanVars(t.title))}</div>`).join("") +
       `</div>`).join("");
   $("#pal-search").addEventListener("input", (e) => {
     const q = e.target.value.trim().toLowerCase();
@@ -103,7 +141,7 @@ function addNode(type, x, y) {
     const port = types[from.type].outputs[0];
     if (!cmd.graph.edges.some((e) => e.from === selected && e.port === port)) cmd.graph.edges.push({ from: selected, port, to: id });
   }
-  selected = id; dirty = true;
+  selected = id; modified();
   render(); inspect();
 }
 const node = (id) => cmd.graph.nodes.find((n) => n.id === id);
@@ -111,8 +149,8 @@ const node = (id) => cmd.graph.nodes.find((n) => n.id === id);
 // ---------- отрисовка ----------
 function preview(n) {
   const p = n.params || {};
-  if (n.type === "flow.if") return `${CHECK_NAMES[p.check] || p.check}: ${p.value || ""}`;
-  return Object.values(p).filter((v) => v !== "").join(" · ").slice(0, 70);
+  if (n.type === "flow.if") return humanVars(`${CHECK_NAMES[p.check] || p.check}: ${p.value || ""}`);
+  return humanVars(Object.values(p).filter((v) => v !== "").join(" · ")).slice(0, 90);
 }
 function render() {
   const wrap = $("#nodes");
@@ -124,7 +162,7 @@ function render() {
       ${PORT_NAMES[o] ? `<span class="port-label">${PORT_NAMES[o]}</span>` : ""}</div>`).join("");
     return `<div class="node g-${t.group} ${n.id === selected ? "selected" : ""}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${NODE_W}px">
       ${t.group !== "trigger" ? '<div class="port in"></div>' : ""}
-      <div class="node-head">${esc(t.title)}</div><div class="node-body">${esc(preview(n)) || "&nbsp;"}</div>${outs}</div>`;
+      <div class="node-head" title="${esc(t.title)}">${esc(humanVars(t.title))}</div><div class="node-body">${esc(preview(n)) || "&nbsp;"}</div>${outs}</div>`;
   }).join("");
   drawEdges();
 }
@@ -167,7 +205,7 @@ function bindCanvas() {
     }
     if (e.target.closest(".edge")) {
       cmd.graph.edges.splice(+e.target.closest(".edge").dataset.i, 1);
-      dirty = true; drawEdges(); return;
+      modified(); drawEdges(); return;
     }
     if (nd) {
       selected = nd.dataset.id;
@@ -189,7 +227,7 @@ function bindCanvas() {
     n.x = Math.round((w.x - drag.dx) / 10) * 10; n.y = Math.round((w.y - drag.dy) / 10) * 10;
     const el = document.querySelector(`.node[data-id="${drag.id}"]`);
     el.style.left = n.x + "px"; el.style.top = n.y + "px";
-    dirty = true; drawEdges();
+    modified(); drawEdges();
   });
   window.addEventListener("mouseup", (e) => {
     if (link) {
@@ -198,7 +236,7 @@ function bindCanvas() {
       if (to && to !== link.from && !node(to).type.startsWith("trigger.") &&
           !cmd.graph.edges.some((x) => x.from === link.from && x.port === link.port && x.to === to)) {
         cmd.graph.edges.push({ from: link.from, port: link.port, to });
-        dirty = true;
+        modified();
       }
       link = null; drawEdges();
     }
@@ -226,7 +264,7 @@ function bindCanvas() {
 function removeSelected() {
   cmd.graph.nodes = cmd.graph.nodes.filter((n) => n.id !== selected);
   cmd.graph.edges = cmd.graph.edges.filter((e) => e.from !== selected && e.to !== selected);
-  selected = null; dirty = true;
+  selected = null; modified();
   render(); inspect();
 }
 
@@ -238,6 +276,17 @@ const FIELD_HINTS = {
   prompt: "Можно {clipboard}, {time}, {date}, свои {переменные}. Ответ — в {ai}",
   text: "Можно {ai}, {clipboard}, {result}, {i} в цикле",
   seconds: "Секунд", count: "Сколько раз",
+  name: "Программа, жест или переменная — смотря по узлу. В триггере «Запустилась программа» — несколько через запятую, имя в {process}",
+  title: "Часть заголовка окна. Заголовок — в {window}",
+  minutes: "Минут", below: "Процент заряда (без зарядки). Заряд — в {battery}",
+  event: "«пропал» или «появился»",
+  folder: "Папка: путь, «загрузки» или «рабочий стол». Путь файла — в {file}, имя — в {filename}",
+  mask: "Например *.pdf или *; недокачанные .crdownload/.part пропускаются",
+  emotion: "happy, shy, angry, sad, surprised, relaxed, neutral",
+  monitor: "Номер монитора с 1; пусто — все. Путь к снимку — в {result}",
+  phone: "«да» — сразу отправить снимок в Telegram",
+  path: "Путь к .ps1, .bat, .cmd, .exe или .py. Вывод — в {result}",
+  confirm: "«да» — спрашивать разрешение перед каждым запуском",
   args: "JSON с аргументами инструмента",
 };
 function inspect() {
@@ -252,10 +301,10 @@ function inspect() {
     const input = long ? `<textarea data-k="${k}" rows="3">${esc(v)}</textarea>` : `<input data-k="${k}" value="${esc(v)}">`;
     return `<label>${esc(k)}${input}<span class="muted">${esc(FIELD_HINTS[k] || "")}</span></label>`;
   }).join("");
-  box.innerHTML = `<div class="node-head g-${t.group}">${esc(t.title)}</div>${fields || '<div class="muted">Без настроек</div>'}
+  box.innerHTML = `<div class="node-head g-${t.group}" title="${esc(t.title)}">${esc(humanVars(t.title))}</div>${fields || '<div class="muted">Без настроек</div>'}
     <button class="btn danger wide" id="node-del">Удалить узел</button>`;
   box.querySelectorAll("[data-k]").forEach((el) => (el.oninput = () => {
-    n.params[el.dataset.k] = el.value; dirty = true;
+    n.params[el.dataset.k] = el.value; modified();
     const body = document.querySelector(`.node[data-id="${n.id}"] .node-body`);
     if (body) body.textContent = preview(n);
   }));
@@ -278,10 +327,10 @@ function autoLayout() {
     rows[l] = (rows[l] || 0) + 1;
     n.x = 60 + l * 260; n.y = 60 + (rows[l] - 1) * 140;
   }
-  pan = { x: 0, y: 0 }; dirty = true; render();
+  pan = { x: 0, y: 0 }; modified(); render();
 }
 function bindToolbar() {
-  $("#cmd-new").onclick = () => open(blank());
+  $("#cmd-new").onclick = () => { if (canReplace()) { open(blank()); $("#cmd-name").select(); } };
   // шаблоны и журнал запусков (совет ИИ: простой сценарий — в один клик, всегда видно, что сработало)
   document.body.appendChild($("#cmd-modal"));     // у колонки стеклянный фон (backdrop-filter) — внутри неё fixed не на весь экран
   const modal = (title, html) => { $("#cmd-modal-title").textContent = title; $("#cmd-modal-body").innerHTML = html; $("#cmd-modal").classList.remove("hidden"); };
@@ -292,11 +341,16 @@ function bindToolbar() {
   $("#cmd-templates").onclick = async () => {
     const ts = await api("/api/commands/templates");
     modal("Готовые сценарии — клик создаёт команду, потом её можно поправить",
-      `<div class="tpl-grid">${ts.map((t, i) => `<button class="tpl" data-i="${i}"><span class="tpl-ico">${t.icon}</span><b>${esc(t.name)}</b>
-        <span class="muted">${esc(t.desc)}</span><span class="tpl-grp">${esc(t.group)}</span></button>`).join("")}</div>`);
+      `<div class="tpl-grid">${ts.map((t, i) => `<button class="tpl" data-i="${i}"><span class="tpl-ico">${t.icon}</span><b>${esc(humanVars(t.name))}</b>
+        <span class="muted">${esc(humanVars(t.desc))}</span><span class="tpl-grp">${esc(t.group)}</span></button>`).join("")}</div>`);
     $("#cmd-modal-body").onclick = async (e) => {
       const b = e.target.closest(".tpl"); if (!b) return;
-      const r = await api("/api/commands/from-template", { method: "POST", body: { i: +b.dataset.i } });
+      if (!canReplace()) return;
+      b.disabled = true;
+      const r = await api("/api/commands/from-template", { method: "POST", body: { i: +b.dataset.i } }).catch(() => null);
+      b.disabled = false;
+      if (!r?.id) { closeModal(); return status("Не удалось сохранить команду"); }
+      dirty = false;
       closeModal();
       window.shikigami?.reloadHotkeys?.();
       await loadList(r.id);
@@ -312,20 +366,52 @@ function bindToolbar() {
       : '<p class="muted">Пока ничего не запускалось.</p>');
   };
   $("#cmd-layout").onclick = autoLayout;
-  for (const id of ["#cmd-name", "#cmd-group"]) $(id).oninput = () => (dirty = true);
+  for (const id of ["#cmd-name", "#cmd-group", "#cmd-enabled"]) $(id).oninput = modified;
   $("#cmd-save").onclick = save;
-  $("#cmd-run").onclick = async () => { if (dirty || !cmd.id) await save(); api(`/api/commands/${cmd.id}/run`, { method: "POST" }); };
+  addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && (e.code === "KeyS" || e.key.toLowerCase() === "s") &&
+        $("#page-commands").classList.contains("active") && $("#cmd-modal").classList.contains("hidden")) {
+      e.preventDefault();
+      if (dirty || !cmd?.id) save();
+    }
+  });
+  $("#cmd-run").onclick = async () => {
+    if (saving || !cmd || ((dirty || !cmd.id) && !await save())) return;
+    const r = await api(`/api/commands/${cmd.id}/run`, { method:"POST" }).catch(() => null);
+    if (!r?.ok) status("Не удалось запустить команду");
+  };
   $("#cmd-delete").onclick = async () => {
-    if (!cmd.id || !confirm(`Удалить команду «${cmd.name}»?`)) return;
-    await api(`/api/commands/${cmd.id}`, { method: "DELETE" });
-    cmd = null; loadList();
+    if (saving || !cmd?.id || !confirm(`Удалить команду «${cmd.name}»?`)) return;
+    const removed = cmd;
+    const r = await api(`/api/commands/${cmd.id}`, { method: "DELETE" }).catch(() => null);
+    if (!r?.ok) return status("Не удалось удалить команду");
+    if (cmd === removed) { cmd = null; dirty = false; loadList(); }
   };
 }
 async function save() {
+  if (!cmd || saving) return false;
+  const edit = changeNumber;
   cmd.name = $("#cmd-name").value.trim() || "Без названия";
   cmd.grp = $("#cmd-group").value.trim();
   cmd.enabled = $("#cmd-enabled").checked ? 1 : 0;
-  const r = await api("/api/commands", { method: "POST", body: cmd });
-  cmd.id = r.id; dirty = false;
-  window.shikigami?.reloadHotkeys?.();
+  saving = true;
+  $("#cmd-save").disabled = $("#cmd-run").disabled = true;
+  status("Сохраняю…");
+  try {
+    const r = await api("/api/commands", { method:"POST", body:cmd });
+    if (!r?.id) throw new Error();
+    cmd.id = r.id;
+    dirty = edit !== changeNumber;
+    status(dirty ? "Не сохранено" : "Сохранено");
+    window.shikigami?.reloadHotkeys?.();
+    loadList(cmd.id, true);
+    return !dirty;
+  } catch {
+    dirty = true;
+    status("Не удалось сохранить команду");
+    return false;
+  } finally {
+    saving = false;
+    $("#cmd-save").disabled = $("#cmd-run").disabled = false;
+  }
 }

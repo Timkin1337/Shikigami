@@ -2,6 +2,7 @@
 import ctypes
 import subprocess
 import time
+from contextvars import ContextVar
 from ctypes import wintypes
 
 import psutil
@@ -69,29 +70,120 @@ def press_combo(combo):
     _send(*[_key(k, True) for k in reversed(keys)])
 
 
-def type_unicode(text):
-    for ch in text:
+stop_gen = [0]          # «стоп всё» (agent.stop_all) увеличивает: печать, начатая раньше, обрывается
+
+
+def type_unicode(text, gen=None, check=None):
+    """gen — номер «стоп всё» на момент просьбы (None — не обрывать, как у плагина Майнкрафта).
+    check() — проверка по ходу печати (фокус ушёл в своё окно), каждые 20 букв и после перевода строки.
+    Возвращает False, если печать оборвалась."""
+    for i, ch in enumerate(text):
+        if gen is not None and gen != stop_gen[0]:
+            return False
+        if check and (i % 20 == 0 or text[i - 1] == "\n") and check():
+            return False
+        if ch == "\r":
+            continue
         if ch == "\n":
-            press_combo("enter")
+            # Shift+Enter — новая строка и в чатах: просто Enter отправлял каждую строку сообщением (случай H4TEXE)
+            press_combo("shift+enter")
             continue
         code = ord(ch)
         down = INPUT(INPUT_KEYBOARD, _U(ki=KEYBDINPUT(0, code, KEYEVENTF_UNICODE, 0, 0)))
         up = INPUT(INPUT_KEYBOARD, _U(ki=KEYBDINPUT(0, code, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP, 0, 0)))
         _send(down, up)
         time.sleep(0.004)
+    return True
+
+
+def _foreground():
+    h = user32.GetForegroundWindow()
+    pid, title = wintypes.DWORD(), ctypes.create_unicode_buffer(256)
+    user32.GetWindowThreadProcessId(h, ctypes.byref(pid))
+    user32.GetWindowTextW(h, title, 256)
+    return pid.value, title.value
+
+
+OWN_NAMES = ("shikigami.exe", "electron.exe")
+CHAT_NAMES = ("telegram.exe",)       # Enter в чат своего бота ушёл бы ей как сообщение хозяина
+# в этих окнах напечатанная строка + Enter = выполнение команды (Проводник — адресная строка, «Выполнить»)
+SHELL_PROC = {"cmd.exe", "powershell.exe", "pwsh.exe", "windowsterminal.exe", "wt.exe", "conhost.exe",
+              "explorer.exe", "regedit.exe", "mshta.exe", "wscript.exe", "cscript.exe", "rundll32.exe"}
+
+
+def shell_window():
+    """В фокусе консоль, Проводник или «Выполнить» — печать туда требует подтверждения (путь «страница → код»)."""
+    pid, title = _foreground()
+    low = (title or "").lower()
+    if "выполнить" in low or low.startswith("run"):
+        return True
+    if not pid:
+        return False
+    try:
+        return psutil.Process(pid).name().lower() in SHELL_PROC
+    except psutil.Error:
+        return False
+
+
+def own_window(pid=None, title="", chat=True):
+    """Активно окно самой Shikigami: чат, аватар, интерфейс в браузере (в заголовке «Shikigami»), electron.exe в dev,
+    а с chat=True ещё и Telegram. Окна Electron принадлежат его главному процессу — родителю ядра.
+    behavior (игровой режим) зовёт с chat=False: там нужно только «это не игра»."""
+    if pid is None:
+        pid, title = _foreground()
+    if "shikigami" in (title or "").lower():
+        return True
+    if not pid:
+        return False
+    me = psutil.Process()
+    if pid == me.pid or pid in {p.pid for p in me.parents()}:
+        return True
+    try:
+        name = psutil.Process(pid).name().lower()
+    except psutil.Error:
+        return False
+    return name in OWN_NAMES or (chat and name in CHAT_NAMES)
+
+
+OWN_WINDOW = ("не печатаю и не жму клавиши в окне самой Shikigami или в Telegram: так я начну отвечать сама себе. "
+              "Пусть пользователь сначала переключится на нужное окно")
+_typed = []                          # (время, текст): что напечатала недавно — по нему agent узнаёт свой же текст
+agent_typing = ContextVar("agent_typing", default=False)   # шаги команд хозяина в _typed не записываем
+
+
+def _norm(t):
+    return " ".join((t or "").lower().split())
+
+
+def typed_echo(text, within=120):
+    """Пришедшая реплика целиком совпадает с тем, что она сама недавно напечатала? Тогда это петля, а не хозяин."""
+    t, now = _norm(text), time.monotonic()
+    return bool(t) and any(now - ts < within and t == typed for ts, typed in _typed)
 
 
 @tool("press_keys", "Нажать сочетание клавиш в активном окне, например 'ctrl+c', 'alt+tab', 'win+d', 'f5'.",
       {"combo": S("Клавиши через +")}, ["combo"])
 def press_keys(combo):
+    if own_window():
+        return {"error": OWN_WINDOW}
     press_combo(combo)
     return {"ok": True}
 
 
-@tool("type_text", "Напечатать текст в активное окно (как будто с клавиатуры).", {"text": S("Текст")}, ["text"])
+@tool("type_text", "Напечатать текст в активное окно (как будто с клавиатуры). Enter в конце не жмёт: отправить — press_keys 'enter'. "
+      "Не для смены своего характера или настроек: такого инструмента нет.", {"text": S("Текст")}, ["text"])
 def type_text(text):
+    gen = stop_gen[0]                # до паузы: «стоп всё» в эти 0,2 с тоже обрывает печать
     time.sleep(0.2)
-    type_unicode(text)
+    if own_window():                 # проверяем после паузы: окно могло смениться
+        return {"error": OWN_WINDOW}
+    if agent_typing.get():
+        now = time.monotonic()
+        _typed[:] = [x for x in _typed if now - x[0] < 120] + [(now, _norm(text))]
+    if not type_unicode(text, gen, own_window):
+        if gen != stop_gen[0]:
+            return {"error": "печать остановлена пользователем («стоп всё»)"}
+        return {"error": "печать оборвана: фокус ушёл в окно Shikigami или Telegram — " + OWN_WINDOW}
     return {"ok": True, "chars": len(text)}
 
 

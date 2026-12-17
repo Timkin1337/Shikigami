@@ -11,6 +11,7 @@
   --ok: #6fcf97;
   --warn: #f2c94c;
   --danger: #eb5757;
+  --font: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --radius: 16px;
   --shadow: 0 10px 40px rgba(0,0,0,.45);
 }
@@ -60,6 +61,7 @@ main { display: flex; flex-direction: column; height: calc(100vh - 56px); }
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
+button, input, select, textarea { font: inherit; }
 
 .topbar {
   height: 56px;
@@ -203,6 +205,8 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 textarea { resize: vertical; }
+/* Windows рисует выпадающий список системным светлым — без этого светлый текст пропадает на белом */
+select option { background: var(--bg-2); color: var(--text); }
 
 /* HOME */
 #page-home { padding: 20px; overflow: hidden; }
@@ -248,7 +252,7 @@ textarea { resize: vertical; }
 .down { color: var(--danger); }
 
 .hero-name {
-  font-size: 88px;
+  font-size: clamp(48px, 7vw, 88px);
   font-weight: 700;
   line-height: 1;
   letter-spacing: -1px;
@@ -444,7 +448,7 @@ textarea { resize: vertical; }
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 8px 20%;
+  padding: 8px max(16px, calc((100% - 760px) / 2));
 }
 .empty-hint {
   text-align: center;
@@ -643,7 +647,6 @@ textarea { resize: vertical; }
   gap: 4px;
   font-size: 13px;
 }
-.cmd-toolbar .switch input { width: 16px; height: 16px; }
 .cmd-body {
   flex: 1;
   display: flex;
@@ -853,7 +856,23 @@ textarea { resize: vertical; }
 .items li.done .date { color: var(--muted); }
 
 /* PLUGINS */
-#page-plugins { padding: 24px; }
+#page-plugins { padding: 24px; overflow-y: auto; }
+.plugin-groups { display: flex; flex-direction: column; gap: 12px; }
+.plugin-group { display: flex; flex-direction: column; gap: 10px; }
+.plugin-group-title {
+  margin: 0; font-size: 18px; font-weight: 600; color: var(--text);
+  display: flex; align-items: center; gap: 10px;
+  cursor: pointer; user-select: none; list-style: none;
+  padding: 8px 10px; border-radius: 10px;
+}
+.plugin-group-title::-webkit-details-marker { display: none; }
+.plugin-group-title:hover { background: var(--glass); }
+.plugin-group-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.folder-arrow::before { content: "▸"; color: var(--muted); font-size: 14px; }
+details[open] > .plugin-group-title .folder-arrow::before { content: "▾"; }
+.folder-count { font-size: 12px; font-weight: 400; border: 1px solid var(--border); border-radius: 10px; padding: 0 8px; }
+details.plugin-group > .plugin-grid { margin-top: 4px; }
+details.plugin-group:not([open]) > .plugin-grid { display: none; }   /* закрытая папка — только заголовок */
 .plugin-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -951,7 +970,7 @@ textarea { resize: vertical; }
   margin-bottom: 6px;
   font-size: 13px;
 }
-.settings > div input,
+.settings > div input:not([type=checkbox]),
 .settings > div select,
 .settings > div textarea {
   width: 100%;
@@ -964,7 +983,6 @@ textarea { resize: vertical; }
   align-items: center;
   gap: 8px;
 }
-.settings > div .check input { width: 16px; height: 16px; }
 .settings-actions {
   position: sticky;
   bottom: 0;
@@ -993,6 +1011,8 @@ textarea { resize: vertical; }
 .help summary { cursor: pointer; font-weight: 600; font-size: 15px; }
 .help details[open] summary { margin-bottom: 8px; }
 .help li { margin: 6px 0; line-height: 1.5; }
+#whatsnew-list ul { margin: 8px 0 0; padding-left: 22px; }
+#whatsnew-list li { margin: 5px 0; line-height: 1.45; }
 .help a { color: var(--accent); }
 .help code { background: var(--glass-strong); padding: 1px 6px; border-radius: 6px; }
 .detect-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -1000,7 +1020,7 @@ textarea { resize: vertical; }
 /* TOASTS */
 #toasts {
   position: fixed;
-  top: 20px;
+  top: 68px;                 /* ниже кнопок окна Windows, иначе тост их закрывает */
   right: 20px;
   display: flex;
   flex-direction: column;
@@ -1038,7 +1058,7 @@ textarea { resize: vertical; }
 }
 .modal.hidden { display: none; }
 .modal-card {
-  background: var(--glass);
+  background: color-mix(in srgb, var(--bg-2) 96%, transparent);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   width: 420px;
@@ -1097,11 +1117,14 @@ textarea { resize: vertical; }
 /* ===== Правки поверх сгенерированного ===== */
 .page:not(.active) { display: none !important; }
 #page-home { flex-direction: column; }
-.home-grid { flex: 1; min-height: 0; }
+.home-grid { flex: 1; min-height: 0; grid-template-columns: minmax(220px, 260px) minmax(0, 1fr) minmax(240px, 280px); grid-template-rows: minmax(0, 1fr); }
+/* колонки виджетов прокручиваются сами, а «+ Виджет» не налезает на нижний виджет */
+.home-left, .home-right { min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 2px; }
+.home-left { padding-bottom: 48px; }
 .sysmon { flex-direction: column; align-items: stretch; gap: 12px; }
 .sysmon .meter { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; }
 .sysmon .meter .bar { grid-column: 1 / -1; }
-.home-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+.home-center { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 .chat-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .cmd-editor { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .cmd-body { flex: 1; min-height: 0; display: flex; gap: 12px; }
@@ -1228,12 +1251,11 @@ html[data-theme="tea"] .btn.primary, html[data-theme="tea"] .btn.primary * { col
 /* ползунки и галочки — в цвет темы, а не системные синие */
 :root { accent-color: var(--accent); }
 /* поля настроек в две колонки с воздухом между ними */
-.settings fieldset.glass { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; align-items: end; }
+.settings fieldset.glass { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; align-items: end; }
 .settings fieldset.glass > label { margin-bottom: 0; display: flex; flex-direction: column; gap: 6px; }
 .settings fieldset.glass > label.check { flex-direction: row; align-items: center; grid-column: 1 / -1; }
 .settings fieldset.glass > :not(label):not(legend), .settings fieldset.glass > label:has(textarea) { grid-column: 1 / -1; }
-@media (max-width: 760px) { .settings fieldset.glass { grid-template-columns: 1fr; } }
-.settings fieldset.glass > label.check input { width: 16px; height: 16px; flex: none; margin: 0; }
+
 
 
 /* ТЕМЫ — не только цвета: у каждой свой шрифт, скругления и подача заголовков.
@@ -1249,6 +1271,7 @@ html[data-theme="sakura"] { --font: "Yu Gothic UI", "Meiryo UI", "Segoe UI", san
   --radius: 22px; --head-weight: 400; --head-spacing: 0; }
 /* Цифровая матча — терминал: моноширинный шрифт, почти прямые углы */
 html[data-theme="matcha"] { --font: "Cascadia Code", "Cascadia Mono", "Consolas", monospace; --radius: 4px; --head-spacing: 0; --head-weight: 600; }
+html[data-theme="matcha"] .hero-name { white-space: nowrap; }
 html[data-theme="matcha"] .hero-name::before { content: "> "; opacity: .5; }
 /* Чайная комната — книжная: антиква, спокойные заголовки */
 html[data-theme="tea"] { --font: "Segoe UI", sans-serif; --head-font: "Georgia", "Cambria", serif; --radius: 12px; --head-weight: 600; --head-spacing: 0; }
@@ -1264,6 +1287,8 @@ html[data-theme="tea"] .hero-name { font-style: italic; }
 .module.installed .mod-status { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); }
 .modules-group.sub { margin-top: 18px; font-size: 13px; }
 .modules-hint { margin: -4px 0 10px; max-width: 760px; font-size: 13px; }
+.models-place { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 4px; font-size: 13px; }
+.models-place code { word-break: break-all; }
 .preset-rec { font-style: normal; font-size: 11px; font-weight: 500; margin-left: 6px; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 22%, transparent); vertical-align: middle; }
 .kit-q { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
 .kit-q h4 { margin: 4px 0 2px; font-size: 14px; }
@@ -1271,7 +1296,7 @@ html[data-theme="tea"] .hero-name { font-style: italic; }
   border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
 .kit-opt:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
 .kit-opt.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
-.kit-opt input, .kit-typed input { width: 16px; height: 16px; padding: 0; margin: 3px 0 0; flex: none; accent-color: var(--accent); }
+.kit-opt input { width: 16px; height: 16px; padding: 0; margin: 3px 0 0; flex: none; accent-color: var(--accent); }
 .kit-opt > div { flex: 1; min-width: 0; }
 .kit-opt p { margin: 2px 0 4px; font-size: 13px; color: var(--muted); }
 .kit-warn { color: var(--danger); }
@@ -1312,7 +1337,6 @@ html[data-theme="tea"] .hero-name { font-style: italic; }
 
 /* список экранов в «Аватаре»: галочка слева от подписи, как у остальных */
 #screens-box label.check { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 6px 0; }
-#screens-box label.check input { width: 16px; height: 16px; flex: none; margin: 0; }
 .hero-tip .tip-link { cursor: pointer; text-decoration: underline; color: var(--accent); }
 
 #w-friend { cursor: pointer; }
@@ -1330,3 +1354,306 @@ html[data-theme="tea"] .hero-name { font-style: italic; }
 .setup-model img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
 .setup-model.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
 .setup-err { color: var(--danger); min-height: 1em; margin: 0; }
+
+/* ===== Движение: мягкие переходы. fill-mode backwards — после анимации transform не остаётся
+   (иначе fixed-окошки внутри страницы съехали бы). В Windows «уменьшить движение» → всё выключено. ===== */
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(.96) translateY(6px); } }
+@keyframes line-in { from { transform: scaleX(0); opacity: 0; } }
+.page.active { animation: rise-in .28s cubic-bezier(.2, .7, .2, 1) backwards; }
+.tab.active::after { animation: line-in .25s ease-out backwards; }
+.msg { animation: rise-in .22s ease-out backwards; }
+.modal:not(.hidden) { animation: fade-in .2s ease-out backwards; }
+.modal:not(.hidden) .modal-card { animation: pop-in .24s cubic-bezier(.2, .7, .2, 1) backwards; }
+details[open] > :not(summary) { animation: rise-in .22s ease-out backwards; }
+.btn:active, .subtab:active, .tab:active, .chip:active { transform: scale(.97); }
+.btn.primary:hover { box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 35%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ===== Настройки: меню слева (#18), «Сохранить» — в меню и только при правках, ничего не перекрывает ===== */
+.settings { max-width: 1120px; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: start; }
+.settings > .set-body { display: block; margin: 0; min-width: 0; }
+.set-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 4px; }
+.set-tab { text-align: left; padding: 9px 14px; border-radius: 12px; border: 1px solid transparent; background: none;
+  color: var(--muted); font: inherit; cursor: pointer; transition: background-color .15s, color .15s, border-color .15s, transform .15s; }
+.set-tab:hover { background: var(--glass); color: var(--text); transform: translateX(2px); }
+.set-tab.active { background: var(--glass-strong); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.set-pane { display: none; flex-direction: column; gap: 16px; }
+.set-pane.active { display: flex; animation: rise-in .25s cubic-bezier(.2, .7, .2, 1) backwards; }
+.set-more > summary { cursor: pointer; color: var(--muted); padding: 4px 6px; list-style: none; user-select: none; }
+.set-more > summary::-webkit-details-marker { display: none; }
+.set-more > summary::before { content: "▸"; display: inline-block; margin-right: 8px; transition: transform .2s; }
+.set-more[open] > summary { color: var(--accent); margin-bottom: 12px; }
+.set-more[open] > summary::before { transform: rotate(90deg); }
+.set-save { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; font-size: 12px;
+  opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity .2s, transform .2s; }
+.set-save.show { opacity: 1; transform: none; pointer-events: auto; }
+.set-save .btn { justify-content: center; }
+.set-save:not(.show) { visibility: hidden; }
+.set-nav { max-height: calc(100vh - 150px); overflow-y: auto; padding: 3px 6px 3px 3px; }
+.set-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.settings fieldset.glass, .settings fieldset.glass > * { min-width: 0; }
+.voice-setup {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 16px 20px; border-radius: var(--radius); border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-2));
+}
+.voice-setup p { margin: 4px 0 0; line-height: 1.5; }
+.voice-setup .btn { flex: none; color: var(--accent); }
+@media (max-width: 960px) {
+  #page-settings { padding: 12px; }
+  .settings { padding: 12px; grid-template-columns: 174px minmax(0, 1fr); gap: 14px; }
+  .settings fieldset.glass { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .set-nav { max-height: calc(100vh - 110px); }
+}
+@media (max-width: 760px) {
+  .settings { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+  .settings > .set-body { overflow-y: auto; padding: 3px 6px 3px 3px; }
+  .set-nav { position: static; display: grid; grid-template-columns: repeat(auto-fit, minmax(142px, 1fr)); max-height: 32vh; }
+  .set-tab { padding: 6px 8px; }
+  .set-save { margin: 0; }
+  .set-save:not(.show) { display: none; }
+  .voice-setup { flex-wrap: wrap; gap: 10px; }
+}
+
+/* галочки — одним видом во всём окне: переключатель в цвет темы (настройки, команды, мастер, экраны) */
+input[type=checkbox] { appearance: none; flex: none; position: relative; width: 34px; height: 20px; margin: 0; padding: 0;
+  border-radius: 99px; border: 1px solid var(--border); background: color-mix(in srgb, var(--text) 16%, transparent);
+  cursor: pointer; transition: background .15s, border-color .15s; }
+input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--text); opacity: .7; transition: transform .15s, opacity .15s; }
+input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+input[type=checkbox]:checked::after { transform: translateX(14px); background: #fff; opacity: 1; }
+input[type=checkbox]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=checkbox]:disabled { opacity: .5; cursor: default; }
+/* инструкция AMD и подсказки провайдеров */
+.amd-help .glass { padding: 14px 18px; font-size: 13px; line-height: 1.5; }
+.amd-help table.vram { border-collapse: collapse; width: 100%; margin: 6px 0; }
+.amd-help .vram th, .amd-help .vram td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border); }
+
+/* ссылки в настройках и подсказках: стандартный синий на тёмном фоне не читается (ревью #36) */
+#settings a, .muted a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+#settings a:hover, .muted a:hover { color: var(--accent-2); }
+.report-warn { border-left: 3px solid var(--warn); padding: 6px 10px; margin: 8px 0; }
+
+/* выбор модели из живого каталога */
+.model-pick { max-width: 100%; }
+.model-note:empty { display: none; }
+.model-note .btn { padding: 2px 10px; font-size: 12px; margin-left: 8px; }
+
+/* 0.9.3 — общие акценты для всех тем */
+.topbar { gap: 12px; border-bottom: 1px solid var(--border); }
+.tabs { gap: clamp(2px, .6vw, 10px); min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.tab { flex: none; white-space: nowrap; border-radius: 10px; }
+.tab.active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.tab.active::after { left: 24%; right: 24%; bottom: 0; }
+.tab:focus-visible, .btn:focus-visible, .setup-model:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -2px;
+}
+#w-clock { background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 14%, var(--glass)), var(--glass)); }
+#w-clock .clock-date { color: var(--text); opacity: .8; }
+.home-grid .widget { border-radius: 16px; }
+.home-grid .w-icon { color: var(--accent); }
+.chat-list li.active { background: color-mix(in srgb,var(--accent) 14%,var(--glass)); box-shadow: inset 3px 0 var(--accent); }
+.messages { gap: 14px; scroll-padding-bottom: 16px; }
+.msg .bubble { padding: 12px 16px; line-height: 1.58; overflow-wrap: anywhere; }
+.msg.assistant .bubble { border-bottom-left-radius: 5px; }
+.msg.user .bubble { border-bottom-right-radius: 5px; }
+#composer { border-radius: 20px; transition: border-color .2s, box-shadow .2s; }
+#composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent); }
+#composer textarea { line-height: 1.45; }
+#composer #send { border-radius: 14px; }
+.outfit-panel, .rank-panel {
+  background: linear-gradient(112deg, color-mix(in srgb,var(--accent) 10%,var(--bg-2)), var(--bg-2));
+  border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px;
+}
+.outfit-panel { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; margin: 14px 0 18px; }
+.outfit-panel h3 { margin:0; font-size:16px; }
+#outfit-hint { margin: 5px 0 0; font-size:13px; }
+#outfit-options, .rank-stats { display:flex; gap:8px; flex-wrap:wrap; }
+.outfit-choice { border-radius:999px; }
+.outfit-choice[aria-pressed=true], .rank-stats span, .kit-opt.on, .setup-model.on {
+  background:color-mix(in srgb,var(--accent) 12%,var(--bg-2)); border-color:var(--accent); color:var(--text);
+}
+.outfit-choice[aria-pressed=true]::before { content:"✓ "; color:var(--accent); }
+.model-card { border-radius:16px; padding:16px; gap:16px; min-width:0; }
+.model-info { flex:1; gap:6px; }
+.model-info input[type=range] { width:100%; min-width:0; accent-color:var(--accent); }
+.model-thumb { border-radius:12px; background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--accent) 18%,var(--bg-2)),var(--bg-2)); }
+.model-card.current { outline:1px solid var(--accent); box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 9%,transparent); }
+.rank-panel { display:grid; gap:8px; overflow-wrap:anywhere; }
+.rank-panel small { color:var(--muted); font-weight:500; }
+.rank-panel strong { font-size:17px; }
+.rank-stats:empty { display:none; }
+.rank-stats span { font-size:12px; padding:4px 10px; border-radius:20px; }
+#rank-out { overflow-wrap:anywhere; }
+#nvidia-panel select { min-width:0; max-width:100%; text-overflow:ellipsis; }
+#nvidia-panel .hidden { display:none; }
+.module.installed { border-color:color-mix(in srgb,var(--accent) 35%,var(--border)); }
+.mod-progress .bar { height:8px; overflow:hidden; border-radius:8px; }
+.mod-progress .bar i { background:linear-gradient(90deg,var(--accent-2),var(--accent)); border-radius:8px; }
+.setup-card { width:min(600px,94vw); overflow:hidden; }
+#setup-progress { display:block; width:100%; appearance:none; border:0; height:4px; flex:none; }
+#setup-progress::-webkit-progress-bar { background:var(--border); }
+#setup-progress::-webkit-progress-value { background:linear-gradient(90deg,var(--accent-2),var(--accent)); transition:width .25s; }
+.setup-step h3 { font-size:21px; letter-spacing:-.3px; }
+.setup-step { gap:14px; }
+@media (max-width:1180px) {
+  .topbar { padding:0 12px; gap:8px; }
+  .tab { padding:7px 8px; font-size:13px; }
+  .home-grid { gap:12px; grid-template-columns:220px minmax(0,1fr) 230px; }
+  .chat-list { width:214px; }
+  .home-center { padding:0 8px; }
+}
+
+/* Compact desktop, settings search and wardrobe sections */
+.topbar .tabs {scrollbar-width:none}
+.topbar .status-pill {white-space:nowrap; flex:none}
+@media (max-width:1120px) {
+  .in-shell .brand-name {display:none}
+  .topbar .tab {padding:8px 7px; font-size:13px}
+  .topbar .tabs {gap:3px}
+}
+.hero-profile {display:flex; align-items:center; gap:20px; min-width:0; max-width:100%; margin:0 0 6px}
+.hero-profile > div {min-width:0}
+.hero-profile .hero-name {font-size:clamp(38px,4.7vw,68px); line-height:1.13; margin:0; overflow-wrap:anywhere; text-align:left}
+.hero-profile .hero-sub {margin:5px 0 0; text-align:left; font-size:16px}
+.hero-avatar {display:grid; place-items:center; position:relative; flex:none; width:100px; height:100px; border:1px solid var(--accent);
+  border-radius:50%; padding:4px; background:var(--glass); color:var(--accent); font-size:42px; cursor:pointer;
+  box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 8%,transparent); transition:transform .2s}
+.hero-avatar:hover {transform:translateY(-3px)}
+.hero-avatar img,.hero-avatar span {grid-area:1/1}
+.hero-avatar img {width:100%; height:100%; min-width:0; min-height:0; object-fit:cover; border-radius:50%; background:var(--bg-2)}
+.home-center > * {flex-shrink:0}
+.home-center .player {display:grid; grid-template-columns:46px minmax(0,1fr) auto; gap:5px 12px; align-items:center; padding:14px; width:min(440px,100%)}
+.player .player-art {width:46px; height:46px; grid-row:1/3; font-size:22px}
+.player .player-controls {grid-column:3; grid-row:1/3; margin:0; gap:3px}
+.player .player-bar {grid-column:2; grid-row:2; margin:0; gap:4px}
+.player .player-info {min-width:0}
+.player-title,.player-artist {white-space:nowrap; text-overflow:ellipsis; overflow:hidden}
+.player .player-title {font-size:14px}
+.player .player-pos,.player .player-dur {font-size:11px}
+@media (max-height:730px),(max-width:1090px) {
+  .home-center {padding:4px 0; gap:11px}
+  .home-center .quick-asks {gap:6px}
+  .home-center .quick-asks button {font-size:12px; padding:7px 10px}
+  .hero-avatar {width:80px; height:80px}
+  .home-center .hero-actions {margin:0}
+  .home-center .hero-profile {margin:0}
+  .home-center .hero-tip {font-size:13px}
+}
+#settings .set-nav {max-height:calc(100vh - 135px); padding:3px; scrollbar-width:thin}
+#settings-find,#model-find,#nvidia-find {font:inherit; border:1px solid var(--border); border-radius:12px; padding:10px 12px;
+  background:var(--glass); color:var(--text); min-width:0; width:100%; outline:none}
+#settings-find {margin:0 0 7px; font-size:13px}
+#settings input[type=search]:focus,#model-find:focus {border-color:var(--accent)}
+#settings .set-body.searching .set-pane {display:none}
+#settings-results {display:grid; gap:8px}
+#settings-results button {display:grid; gap:6px; font:inherit; text-align:left; background:var(--glass); color:var(--text); cursor:pointer;
+  border:1px solid var(--border); border-radius:12px; padding:12px 16px}
+#settings-results button:hover,#settings-results button:focus-visible {border-color:var(--accent)}
+#settings-results small {color:var(--accent)}
+#settings .found-setting {outline:2px solid var(--accent); outline-offset:5px; border-radius:6px}
+#settings-leave {padding:24px; color:var(--text); background:var(--bg-2); border:1px solid var(--border); border-radius:20px}
+#settings-leave::backdrop {background:#080606ac; backdrop-filter:blur(4px)}
+#settings-leave h3 {margin:0 0 20px}
+#settings-leave form {display:flex; gap:10px}
+#settings .set-save {margin-top:7px; padding:0 3px}
+#settings .set-save:not(.show),#settings button[hidden],#wardrobe-nav button[hidden],#catalog-count:empty {display:none}
+#settings-msg {line-height:1.35; overflow-wrap:anywhere}
+@media(max-height:700px) {
+  #settings .set-tab {padding:7px 12px}
+  #settings .set-nav {gap:2px}
+  #settings fieldset.glass {padding:14px 18px; row-gap:11px}
+}
+#settings .nvidia-choices {display:grid; gap:10px}
+.segments,#wardrobe-nav {display:flex; gap:4px; padding:4px; border-radius:14px; background:color-mix(in srgb,var(--bg-2) 65%,transparent);
+  border:1px solid var(--border)}
+.segments button,#wardrobe-nav .btn {flex:1; cursor:pointer; padding:9px 10px; white-space:nowrap; font:inherit; font-size:14px;
+  border-radius:10px; background:none; color:var(--muted); border:1px solid transparent}
+.segments button:hover,#wardrobe-nav .btn:hover {color:var(--text); background:var(--glass)}
+.segments button[aria-pressed=true],#wardrobe-nav .btn[aria-pressed=true] {
+  background:color-mix(in srgb,var(--accent) 12%,transparent); border-color:color-mix(in srgb,var(--accent) 42%,transparent); color:var(--accent)}
+#settings .model-note,#settings .detect-row {margin:0}
+#settings .model-pick {min-width:0; text-overflow:ellipsis}
+#settings .rank-stats span {overflow-wrap:anywhere; max-width:100%}
+.wardrobe-head p {margin:4px 0}
+.wardrobe-head .btn {flex:none; white-space:nowrap}
+#page-wardrobe > * {flex:none; min-width:0}
+#wardrobe-nav {align-self:flex-start; margin:0}
+#wardrobe-nav .btn {padding:8px 20px}
+#page-wardrobe .model-filter {display:flex; align-items:center; gap:14px; margin:0 0 14px}
+#model-find {max-width:360px; font-size:14px}
+#page-wardrobe .outfit-panel {margin:0 0 14px}
+.model-info label {display:grid; grid-template-columns:1fr auto; margin:1px 0; gap:3px}
+.model-info output {color:var(--text); font-variant-numeric:tabular-nums}
+.model-info input[type=range] {grid-column:1/-1; margin:0; padding:0; height:16px}
+.model-info .muted {overflow-wrap:anywhere}
+.model-info .model-actions {padding-top:2px}
+.model-actions .btn {padding:7px 13px}
+
+#w-player.idle .bar-fill {width:0}
+.hero-tip button.tip-link {font:inherit; border:0; background:none; padding:0}
+#messages .empty-hint {margin:auto; display:grid; justify-items:center; gap:12px; max-width:540px}
+#messages .empty-hint .brand-mark {display:grid; place-items:center; width:48px; height:48px; border-radius:15px; font-size:30px}
+#messages .empty-hint h2 {margin:0; font-size:26px; color:var(--text)}
+#messages .empty-hint p {margin:0 0 8px; font-size:15px}
+.chat-starters {display:flex; flex-wrap:wrap; gap:8px; justify-content:center}
+.chat-starters .btn {padding:9px 13px; font-size:13px}
+#composer #input:focus {outline:0; box-shadow:none; border-color:transparent}
+#composer #input {background:none; border:1px solid transparent}
+@media (max-height:700px) {
+  #page-wardrobe {gap:10px; padding:16px 22px}
+  #page-wardrobe .outfit-panel {padding:12px 15px; gap:9px}
+}
+
+/* Быстрый поиск и формы на узких окнах */
+.section-tools {display:flex; align-items:center; gap:12px; flex-wrap:wrap; flex:none}
+.section-tools input {flex:1 1 190px; min-width:0; max-width:480px}
+.section-tools .muted {font-size:13px; font-variant-numeric:tabular-nums}
+#page-modules .section-tools, .help .section-tools {margin-block:14px}
+#module-find {scroll-margin-top:16px}
+#chat-find {margin-block:10px; min-width:0; width:100%}
+.agenda {font:inherit; color:inherit; background:none; padding:0; border:0; text-align:left; cursor:pointer}
+.agenda:hover {color:var(--accent)}
+.chat-list li:focus-within .del {opacity:1}
+#list-filter[hidden],.plugin-card[hidden],.plugin-group[hidden],.help details[hidden],#modules-list section[hidden],
+.hero-avatar img[hidden] {display:none!important}
+#list-filter input {max-width:330px}
+.list-panel {min-height:0}
+#list-items {min-height:0; overflow-y:auto}
+#list-items .text {overflow-wrap:anywhere}
+.quick-fields {display:contents}
+[data-quick="persona"] label {grid-column:1 / -1}
+.cmd-toolbar {flex-wrap:wrap; align-items:center}
+.cmd-toolbar input:not([type=checkbox]) {flex:1 1 140px}
+#cmd-status {font-size:12px; flex:1 1 auto; text-align:center}
+#cmd-status:empty {display:none}
+@media (max-width:1150px) {
+  .cmd-list {width:190px}
+  .palette {width:166px}
+  .inspector {width:198px}
+  .cmd-toolbar {gap:6px}
+  .cmd-toolbar .btn {padding:7px 10px}
+  #cmd-status {margin-inline:auto}
+  .list-add {flex-wrap:wrap}
+  .list-add input {flex-basis:138px}
+}
+
+.help-shortcuts {display:flex; gap:9px; flex-wrap:wrap}
+#settings .set-more > summary {font-weight:550; padding:11px 14px; border:1px solid var(--border); border-radius:12px; background:var(--glass)}
+#settings .set-more > summary:hover {color:var(--text); background:var(--glass-strong)}
+#settings #persona-hint {font-size:13px; font-weight:400}
+#settings #persona-hint[hidden] {display:none}
+#settings [data-quick="persona"] label {width:100%}
+#settings [data-quick="voice"] select {min-width:0}
+
+.cmd-actions {display:flex; gap:7px; flex-wrap:wrap; margin-left:auto}
+@media (max-width:1230px) {
+  .cmd-toolbar .cmd-actions {flex-basis:100%; justify-content:flex-end}
+  .cmd-actions #cmd-layout {margin-right:auto}
+}

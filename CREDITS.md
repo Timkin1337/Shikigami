@@ -7,7 +7,8 @@
 
 | Что | Автор | Лицензия |
 |---|---|---|
-| Движения (поклоны, жесты, танцы, походки — `data/animations/*.kclip.json`) | Bandai Namco Research — [Bandai Namco Research Motion Dataset](https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset) | CC BY-NC 4.0 — только некоммерческое использование |
+| Движения `angry_foldarms`, `nod_yes`, `dance_ual` (`data/animations/`) | [Quaternius](https://quaternius.com) — Universal Animation Library 1 и 2 (перенесены на VRM через `devtools/ual2bvh.py` и `bvh2kclip.py`) | CC0 |
+| Остальные движения (поклоны, жесты, танцы, походки — `data/animations/*.kclip.json`) | Bandai Namco Research — [Bandai Namco Research Motion Dataset](https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset) | CC BY-NC 4.0 — только некоммерческое использование |
 | Модель по умолчанию Kitsune Maid (лиса-горничная, сделана в VRoid Studio) | Shikigami project | VRM Public License 1.0: распространение и изменение разрешены, только некоммерческое, **указание автора обязательно** |
 | Модель-заготовка `VRM1_Constraint_Twist_Sample` | pixiv Inc. | VRM Public License 1.0, распространение разрешено |
 | Модель-заготовка Seed-san | VirtualCast, Inc. | VRM Public License 1.0, распространение разрешено, **указание автора обязательно** |

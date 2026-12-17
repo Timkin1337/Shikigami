@@ -88,10 +88,23 @@ def ready():
     return _load().get("hash") == bank_hash()
 
 
+def _bad_address(t):
+    """Модель иногда копирует «господин» из примеров, хотя обращение другое. Такие реплики не показываем."""
+    addr = (config.get("address") or "").lower()
+    low = t.lower()
+    return any(w in low for w in ("господин", "хозяин", "master") if w not in addr)
+
+
 def variants(key):
     b = _load()
     got = b["lines"].get(key) if b.get("hash") == bank_hash() else None
-    return got or [t for t, _ in SITUATIONS.get(key, {}).get("base", [])]
+    if got:
+        good = [t for t in got if not _bad_address(t)]
+        if good:
+            return good
+    base = [t for t, _ in SITUATIONS.get(key, {}).get("base", [])]
+    good = [t for t in base if not _bad_address(t)]
+    return good or base
 
 
 def pick(key):
@@ -125,6 +138,7 @@ def _placeholders(t):
 async def generate(force=False):
     """Написать банк под текущий характер. Идёт в фоне; ход — событием lines.progress {done, total, text}."""
     from . import llm, persona
+    from . import reactions  # noqa: F401 — регистрирует reactions.*; иначе они попадали в банк только после первого тычка
     h = bank_hash()
     if not force and ready():
         return 0
@@ -134,7 +148,8 @@ async def generate(force=False):
     from .i18n import lang
     rules = (f"придумай {n} разных коротких реплик в своём характере: одна-две фразы, разные по словам и по настроению внутри "
              "своего характера. Реплики говоришь ТЫ сама: «она» в описании ситуации — это ты (она победила — значит, победила ты). "
-             "О себе — только в женском роде («поставила», «не ожидала»). "
+             "О себе — только в женском роде («поставила», «не ожидала»). Обращение — только заданное в характере: "
+             "«господин» и «хозяин» без такого задания не используй. "
              "Примеры показывают смысл ситуации, а не тон — тон только твой. Без ремарок в звёздочках, без эмодзи, без своего "
              "имени" + (", только русские слова — никаких английских вставок" if lang() == "ru" else "") + ". Заполнители в фигурных "
              "скобках — только те, что указаны у ситуации, и ровно в таком виде; других не придумывай.")

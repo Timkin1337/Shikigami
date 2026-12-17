@@ -51,16 +51,32 @@ def _private(url):
     try:
         ips = {a[4][0] for a in socket.getaddrinfo(u.hostname, None)}
     except OSError:
-        return False
+        return True                                        # не узнали, куда ведёт, — не идём
     # не is_private: «не глобальный» ловит ещё 0.0.0.0, 100.64/10 (CGNAT) и прочие служебные сети
     return any(not ipaddress.ip_address(ip.split("%")[0]).is_global for ip in ips)
+
+
+class _PublicOnly(aiohttp.abc.AbstractResolver):
+    """Проверка в момент соединения: иначе сайт с подменой DNS при проверке укажет на себя, а при запросе — на роутер."""
+    def __init__(self):
+        self._r = aiohttp.ThreadedResolver()
+
+    async def resolve(self, host, port=0, family=0):
+        import ipaddress
+        res = await self._r.resolve(host, port, family)
+        if not res or any(not ipaddress.ip_address(x["host"].split("%")[0]).is_global for x in res):
+            raise OSError("локальные и домашние адреса не открываю")
+        return res
+
+    async def close(self):
+        await self._r.close()
 
 
 @tool("fetch_page", "Прочитать текст веб-страницы по ссылке (после web_search, чтобы узнать подробности).",
       {"url": S("Адрес страницы"), "max_chars": I("По умолчанию 6000")}, ["url"])
 async def fetch_page(url, max_chars=6000):
     url = url if "://" in url else "https://" + url
-    async with aiohttp.ClientSession(headers=UA) as s:
+    async with aiohttp.ClientSession(headers=UA, connector=aiohttp.TCPConnector(resolver=_PublicOnly())) as s:
         # переадресации проверяем сами: иначе чужой сайт отправит нас редиректом на 127.0.0.1 или роутер
         for _ in range(6):
             if await asyncio.to_thread(_private, url):
