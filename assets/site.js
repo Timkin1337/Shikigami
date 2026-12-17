@@ -7,7 +7,7 @@
   var REPO = 'Timkin1337/Shikigami';
   var L = {
     gh: 'https://github.com/' + REPO,
-    rel: 'https://github.com/' + REPO + '/releases/latest',
+    rel: 'https://github.com/' + REPO + '/releases/tag/v0.9.3.1',
     itch: 'https://timkin-died.itch.io/shikigami',
     tg: 'https://t.me/shikigami_ai',
     mail: 'mailto:timkin.dev@gmail.com'
@@ -60,8 +60,8 @@
       '<div><h4>' + t('Скачать', 'Download') + '</h4><a href="' + L.rel + '">GitHub Releases</a><a href="' + L.itch + '">itch.io</a></div>' +
       '<div><h4>' + t('Сообщество', 'Community') + '</h4><a href="' + L.tg + '">Telegram</a><a href="' + L.gh + '">GitHub</a><a href="' + L.gh + '/issues">Issues</a><a href="' + L.mail + '">' + t('Почта', 'Email') + '</a></div>' +
       '<div><h4>' + t('Сайт', 'Site') + '</h4>' + PAGES.slice(1).map(function (p) { return '<a href="' + p[0] + '">' + t(p[1], p[2]) + '</a>'; }).join('') + '</div>' +
-      '</div><small>' + t('Код — GNU AGPL-3.0. Модель Kitsune Maid — Shikigami project, VRM Public License 1.0 (некоммерческое использование, с указанием автора). Движения и голоса Silero — только некоммерческое использование, подробно в ',
-        'Code — GNU AGPL-3.0. Kitsune Maid model — Shikigami project, VRM Public License 1.0 (non-commercial, attribution). Motions and Silero voices are non-commercial, see ') +
+      '</div><small>' + t('Код — GNU AGPL-3.0. Модели Shikigami и Kitsune Maid — Shikigami project, VRM Public License 1.0 (некоммерческое использование, с указанием автора). Движения и голоса Silero — только некоммерческое использование, подробно в ',
+        'Code — GNU AGPL-3.0. Shikigami and Kitsune Maid models — Shikigami project, VRM Public License 1.0 (non-commercial, attribution). Motions and Silero voices are non-commercial, see ') +
       '<a style="display:inline" href="' + L.gh + '/blob/main/CREDITS.md">CREDITS.md</a>.' +
       (GOATCOUNTER ? ' ' + t('Сайт считает визиты и клики через GoatCounter: без cookies и без личных данных.', 'This site counts visits and clicks with GoatCounter: no cookies, no personal data.') : '') +
       '</small></div>';

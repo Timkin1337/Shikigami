@@ -51,7 +51,7 @@
   </div>
 </div></section>
 <footer></footer>
-<script src="assets/site.js?v=202611162025"></script>
+<script src="assets/site.js?v=20261217-093"></script>
 <script>
 (function(){
 // quotes were already published by the developer in the 0.9.2 Telegram post
@@ -61,10 +61,10 @@ var X=[
  ['Половина фраз висит текстом','Half her lines just hang as text','Мелкие реплики вроде «закружилась» и «переоделась» теперь озвучиваются.','Short lines like “I\'m dizzy” or “changed my outfit” are voiced now.'],
  ['Стоит «Болтушка — 20 раз в час», а она говорит раз пять','Chatterbox is set to 20 times an hour, but she talks maybe five','Между репликами стояла скрытая пауза 15 минут. Убрана: сколько выставили, столько и говорит.','A hidden 15-minute pause sat between lines. Gone: she talks as often as you set.'],
  ['…после небольшого простоя опять отваливается (LM Studio)','…after a short idle it drops out again (LM Studio)','Модель долго грузилась заново, а программа сдавалась через 25 секунд. Теперь ждёт.','The model took a while to reload and the app gave up after 25 seconds. Now it waits.'],
- ['Конечности, особенно руки, часто проходят сквозь модельку','Limbs, especially hands, often pass through the model','В работе для 0.9.3: проверка всех анимаций и починка худших.','In progress for 0.9.3: every animation gets checked and the worst ones fixed.']
+ ['Конечности, особенно руки, часто проходят сквозь модельку','Limbs, especially hands, often pass through the model','В 0.9.3 обновлены жесты и добавлена отключаемая коррекция, чтобы руки реже проходили сквозь тело.','0.9.3 updates gestures and adds optional arm correction to reduce clipping.']
 ];
 function render(){var r=document.documentElement.lang=='ru';
-  document.getElementById('fixes').innerHTML=X.map(function(x,i){var done=i<5;return '<div class="fix rv in"><div class="q">'+(r?x[0]:x[1])+'<small>'+(r?'пользователь, ноябрь 2026':'a user, November 2026')+'</small></div><div class="arr">→</div><div class="a"><b>'+(done?(r?'Исправлено в 0.9.2':'Fixed in 0.9.2'):(r?'В работе':'In progress'))+'</b>'+(r?x[2]:x[3])+'</div></div>'}).join('')}
+  document.getElementById('fixes').innerHTML=X.map(function(x,i){var done=i<5;return '<div class="fix rv in"><div class="q">'+(r?x[0]:x[1])+'<small>'+(r?'пользователь, ноябрь 2026':'a user, November 2026')+'</small></div><div class="arr">→</div><div class="a"><b>'+(done?(r?'Исправлено в 0.9.2':'Fixed in 0.9.2'):(r?'Доработано в 0.9.3':'Improved in 0.9.3'))+'</b>'+(r?x[2]:x[3])+'</div></div>'}).join('')}
 render();document.addEventListener('langchange',render);
 })();
 </script>

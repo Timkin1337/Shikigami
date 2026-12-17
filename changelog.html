@@ -75,7 +75,7 @@
 
   <div class="track rv" id="track">
     <div class="stop done"><i></i><b>0.9.2</b><span class="ru">голос по отзывам</span><span class="en">voice, from feedback</span></div>
-    <div class="stop now"><i></i><b>0.9.3</b><span class="ru">в работе</span><span class="en">in progress</span></div>
+    <div class="stop done"><i></i><b>0.9.3</b><span class="ru">вышла</span><span class="en">released</span></div>
     <div class="stop"><i></i><b>1.0</b><span class="ru">выход из беты</span><span class="en">out of beta</span></div>
     <div class="stop"><i></i><b>1.0+</b><span class="ru">большие планы</span><span class="en">big plans</span></div>
   </div>
@@ -94,11 +94,19 @@
 
 <section id="releases" style="padding-top:20px"><div class="wrap">
   <span class="eyebrow ru">Все версии</span><span class="eyebrow en">All releases</span>
-  <div class="rel next rv">
-    <div class="v"><b>0.9.3</b><span class="pill ru">в работе</span><span class="pill en">in progress</span></div>
-    <div><h3 class="ru">Отчёт об ошибке в один клик</h3><h3 class="en">One-click bug report</h3>
-      <ul class="ru"><li><b>«Собрать отчёт»</b> — логи и сведения о системе без личного, сразу разработчику.</li><li><b>Анимации</b> — проверка всех движений: руки больше не должны проходить сквозь тело.</li></ul>
-      <ul class="en"><li><b>“Collect report”</b> — logs and system info, nothing personal, straight to the developer.</li><li><b>Animations</b> — every move checked: no more hands passing through the body.</li></ul></div>
+  <div class="rel rv" id="v0931">
+    <div class="v"><b class="grad">0.9.3.1</b><time datetime="2026-12-17">17.12.2026</time></div>
+    <div><h3 class="ru">Хотфикс: новая лиса в комплекте</h3><h3 class="en">Hotfix: the new fox ships with the app</h3>
+      <p class="ru">На чистой установке стартовая модель Shikigami уже выбрана. Если у вас настроен другой персонаж, ваш выбор сохранится.</p>
+      <p class="en">Shikigami is selected on a fresh install. Your existing avatar selection is preserved.</p>
+      <a class="btn ghost" href="https://github.com/Timkin1337/Shikigami/releases/tag/v0.9.3.1"><span class="ru">Открыть хотфикс</span><span class="en">Open hotfix</span></a></div>
+  </div>
+  <div class="rel rv" id="v093">
+    <div class="v"><b class="grad">0.9.3</b><time datetime="2026-12-17">17.12.2026</time></div>
+    <div><h3 class="ru">Подбор ИИ, новые движения и зимняя деревня</h3><h3 class="en">AI selection, new movement and a winter village</h3>
+      <ul class="ru"><li>Серверный рейтинг NVIDIA, локальные замеры и новые провайдеры.</li><li>GigaAM v3, новые мини-игры и настройка вопросов викторины.</li><li>Сезонный гардероб, жесты и зимняя деревня с 20 декабря по 7 января.</li><li>Новые сценарии и форма баг-репорта с предпросмотром, сохранением ZIP и ручной отправкой.</li></ul>
+      <ul class="en"><li>NVIDIA server ranking, local checks and more AI providers.</li><li>GigaAM v3, new mini-games and configurable quiz questions.</li><li>Seasonal wardrobe, updated gestures and a winter village from 20 December to 7 January.</li><li>More automations and a bug-report form with preview, ZIP export and optional submission.</li></ul>
+      <div class="btns" style="margin-top:16px"><a class="btn ghost" href="https://github.com/Timkin1337/Shikigami/releases/tag/v0.9.3"><span class="ru">Полный список изменений</span><span class="en">Full release notes</span></a><a class="btn ghost" href="https://timkin-died.itch.io/shikigami/devlog/1872973/shikigami-093-a-new-face-smarter-ai-dedicated-server-winter-magic"><span class="ru">Девлог</span><span class="en">Devlog</span></a></div></div>
   </div>
 
   <div class="rel rv">
@@ -142,19 +150,12 @@
   </div>
 </div></section>
 <footer></footer>
-<script src="assets/site.js?v=202611162025"></script>
+<script src="assets/site.js?v=20261217-093"></script>
 <script>
 (function(){
 // roadmap: the Telegram post "Пора поговорить про роудмап" (t.me/shikigami_ai/5) + statuses from dev/docs/ROADMAP.md
-var ST={all:['Всё','All'],next:['0.9.3','0.9.3'],pre:['До 1.0','Before 1.0'],post:['После 1.0','After 1.0'],maybe:['Под вопросом','Maybe'],later:['Отложено','On hold']};
+var ST={all:['Всё','All'],pre:['До 1.0','Before 1.0'],post:['После 1.0','After 1.0'],maybe:['Под вопросом','Maybe'],later:['Отложено','On hold']};
 var R=[
- ['next','🐞','Багрепорт в один клик','One-click bug report',
-  'Сейчас при сбое Shikigami пишет логи у себя, и никуда ничего не уходит. Но чтобы прислать лог, надо повозиться руками — для многих это сложно. Будет кнопка «Собрать отчёт»: логи и сведения о системе без личного, сразу разработчику.',
-  'Right now Shikigami keeps crash logs on your PC and sends nothing anywhere. But sending one takes manual work, which is hard for many. A “Collect report” button is coming: logs and system info, nothing personal, straight to the developer.',null,null],
- ['next','🦴','Анимации, или битва со скелетами','Animations, or fighting skeletons',
-  'Движения из открытого набора Bandai Namco плохо дружат со скелетом VRM: поначалу аватарам выкручивало ноги в обратную сторону. Это ушло, но предметы ещё выпадают из рук, а руки проходят сквозь тело. Проверка всех клипов и починка худших.',
-  'Motions from the open Bandai Namco set don\'t get along with VRM skeletons: at first they twisted legs backwards. That\'s gone, but items still drop out of hands and arms pass through the body. Every clip gets checked and the worst fixed.',
-  'Кривые клипы уже заменены движениями Quaternius (CC0)','Broken clips already replaced with Quaternius moves (CC0)'],
  ['pre','🖥','Интерфейс: где вы путаетесь?','UI: where do you get lost?',
   'Он уже неплох, но до идеала далеко. Прямо в программе появится «Где вы путаетесь?» — пишите, где непонятно, куда нажимать. Нужна ваша боль, чтобы вылечить интерфейс до выхода из беты.',
   'It\'s decent, but far from perfect. A “Where are you getting lost?” button is coming to the app — tell me where it\'s unclear what to click. I need your pain to fix the UI before leaving beta.',null,null],
