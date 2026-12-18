@@ -8,23 +8,23 @@
    "0.9.1": 33,
    "0.9.0": 35
   },
-  "stars": 5,
+  "stars": 6,
   "forks": 0,
   "issues": 0,
   "version": "0.9.3"
  },
  "itch": {
-  "views": 1268,
-  "downloads": 394,
+  "views": 1271,
+  "downloads": 399,
   "rating": null,
   "ratings": 0,
-  "comments": 0,
+  "comments": 4,
   "devlogs": 9
  },
  "telegram": {
   "subscribers": 23
  },
- "total_downloads": 509,
+ "total_downloads": 514,
  "history": [
   {
    "t": 1794846571,
@@ -816,7 +816,14 @@
    "views": 1268,
    "stars": 5,
    "tg": 23
+  },
+  {
+   "t": 1797606554,
+   "dl": 514,
+   "views": 1271,
+   "stars": 6,
+   "tg": 23
   }
  ],
- "updated": "2026-12-18T12:08:49Z"
+ "updated": "2026-12-18T15:09:14Z"
 }
