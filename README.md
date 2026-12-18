@@ -13,10 +13,10 @@ them, reacts to your cursor — and does things on your PC when you ask, by voic
 
 ## Download
 
-Grab the latest build from [Releases](../../releases):
+Download [0.9.3.1](https://github.com/Timkin1337/Shikigami/releases/tag/v0.9.3.1), the recommended build with the new Shikigami fox included. The original 0.9.3 build does not include this avatar.
 
-- `Shikigami-Setup-x.y.z.exe` — installer (per-user, no admin rights).
-- `Shikigami-x.y.z-portable.zip` — unzip anywhere and run `Shikigami.exe`.
+- [Windows x64 installer](https://github.com/Timkin1337/Shikigami/releases/download/v0.9.3.1/Shikigami-Setup-0.9.3.1.exe) (per-user, no admin rights).
+- [Portable ZIP](https://github.com/Timkin1337/Shikigami/releases/download/v0.9.3.1/Shikigami-0.9.3.1-portable.zip): unzip anywhere and run `Shikigami.exe`.
 
 The build is **not code-signed**, so Windows SmartScreen may warn you: *More info → Run anyway*.
 
@@ -79,8 +79,12 @@ VRM1 Constraint Twist Sample (pixiv Inc.) — VRM Public License 1.0. Full list 
 3D-персонаж (любая модель VRM) ходит по панели задач, садится на окна, прячется за ними, следит за курсором — и делает
 дела на ПК по вашей просьбе, голосом или в чате.
 
-**Скачать** — в [Releases](../../releases): установщик `Shikigami-Setup-x.y.z.exe` или переносная версия
-`Shikigami-x.y.z-portable.zip` (распаковать куда угодно, запустить `Shikigami.exe`). Установщик не подписан —
+**Скачать [0.9.3.1](https://github.com/Timkin1337/Shikigami/releases/tag/v0.9.3.1)** — это рекомендуемая сборка с новой лисой Shikigami. В исходной 0.9.3 этой модели нет.
+
+- [Установщик Windows x64](https://github.com/Timkin1337/Shikigami/releases/download/v0.9.3.1/Shikigami-Setup-0.9.3.1.exe)
+- [Портативная версия ZIP](https://github.com/Timkin1337/Shikigami/releases/download/v0.9.3.1/Shikigami-0.9.3.1-portable.zip): распакуйте архив и запустите `Shikigami.exe`.
+
+Установщик не подписан —
 SmartScreen может предупредить: «Подробнее» → «Выполнить в любом случае».
 
 **Что умеет:** чат и голос (имя, характер и обращение задаёте при первом запуске); программы и сайты, поиск, напоминания,
