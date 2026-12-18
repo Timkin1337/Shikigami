@@ -14,7 +14,7 @@
   "version": "0.9.3"
  },
  "itch": {
-  "views": 1257,
+  "views": 1259,
   "downloads": 389,
   "rating": null,
   "ratings": 0,
@@ -788,7 +788,14 @@
    "views": 1257,
    "stars": 5,
    "tg": 23
+  },
+  {
+   "t": 1797563466,
+   "dl": 503,
+   "views": 1259,
+   "stars": 5,
+   "tg": 23
   }
  ],
- "updated": "2026-12-18T00:10:09Z"
+ "updated": "2026-12-18T03:11:06Z"
 }
