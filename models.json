@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "updated": "2026-12-17T16:26:24Z",
+ "updated": "2026-12-18T00:18:43Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
@@ -11,69 +11,101 @@
  },
  "count": {
   "tested": 17,
-  "alive": 7
+  "alive": 11
  },
  "models": [
   {
    "id": "nvidia/nemotron-3.5-bolt-e4b",
    "ok": true,
-   "ms": 510,
+   "ms": 387,
    "tools": true,
    "math": true,
-   "score": 100
+   "score": 101
   },
   {
    "id": "poolside/laguna-xs-2.1",
    "ok": true,
-   "ms": 1421,
+   "ms": 761,
+   "tools": true,
+   "math": true,
+   "score": 99
+  },
+  {
+   "id": "qwen/qwen4-35b-a3b",
+   "ok": true,
+   "ms": 716,
+   "tools": true,
+   "math": true,
+   "score": 99
+  },
+  {
+   "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "ok": true,
+   "ms": 1444,
    "tools": true,
    "math": true,
    "score": 96
   },
   {
-   "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "id": "nvidia/nemotron-3-ultra-550b-a55b",
    "ok": true,
-   "ms": 1636,
+   "ms": 2149,
    "tools": true,
    "math": true,
-   "score": 95
-  },
-  {
-   "id": "qwen/qwen4-35b-a3b",
-   "ok": true,
-   "ms": 1780,
-   "tools": true,
-   "math": true,
-   "score": 94
-  },
-  {
-   "id": "thinkingmachines/inkling-2-small",
-   "ok": true,
-   "ms": 3463,
-   "tools": true,
-   "math": true,
-   "score": 86
+   "score": 93
   },
   {
    "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
    "ok": true,
-   "ms": 1237,
+   "ms": 802,
    "tools": true,
    "math": false,
-   "score": 77
+   "score": 79
+  },
+  {
+   "id": "thinkingmachines/inkling-2-small",
+   "ok": true,
+   "ms": 7576,
+   "tools": true,
+   "math": true,
+   "score": 67
+  },
+  {
+   "id": "stepfun-ai/step-5-preview",
+   "ok": true,
+   "ms": 28726,
+   "tools": true,
+   "math": true,
+   "score": 65
+  },
+  {
+   "id": "minimaxai/minimax-m3.1-flash",
+   "ok": true,
+   "ms": 5153,
+   "tools": true,
+   "math": false,
+   "score": 58
   },
   {
    "id": "thinkingmachines/inkling-2-mini",
    "ok": true,
-   "ms": 1058,
+   "ms": 28308,
    "tools": false,
    "math": true,
-   "score": 63
+   "score": 30
+  },
+  {
+   "id": "moonshotai/kimi-k3.1-pro",
+   "ok": true,
+   "ms": 27396,
+   "tools": false,
+   "math": false,
+   "score": 10
   },
   {
    "id": "bigcode/starcoder2-15b",
    "ok": false,
-   "ms": 250,
+   "ms": 150,
    "note": "404 page not found\n",
    "tools": false,
    "math": false,
@@ -82,7 +114,7 @@
   {
    "id": "fastino/gliner2-pii",
    "ok": false,
-   "ms": 351,
+   "ms": 279,
    "note": "invalid extraction request; check model, messages, labels and parameters",
    "tools": false,
    "math": false,
@@ -91,7 +123,7 @@
   {
    "id": "google/gemma-3-12b-it",
    "ok": false,
-   "ms": 399,
+   "ms": 259,
    "note": "HTTP 404",
    "tools": false,
    "math": false,
@@ -100,35 +132,8 @@
   {
    "id": "google/gemma-3-4b-it",
    "ok": false,
-   "ms": 394,
+   "ms": 256,
    "note": "HTTP 404",
-   "tools": false,
-   "math": false,
-   "score": 0
-  },
-  {
-   "id": "minimaxai/minimax-m3.1-flash",
-   "ok": false,
-   "ms": 45146,
-   "note": "The read operation timed out",
-   "tools": false,
-   "math": false,
-   "score": 0
-  },
-  {
-   "id": "moonshotai/kimi-k3.1-pro",
-   "ok": false,
-   "ms": 15367,
-   "note": "HTTP 503",
-   "tools": false,
-   "math": false,
-   "score": 0
-  },
-  {
-   "id": "nvidia/nemotron-3-ultra-550b-a55b",
-   "ok": false,
-   "ms": 45152,
-   "note": "The read operation timed out",
    "tools": false,
    "math": false,
    "score": 0
@@ -136,17 +141,8 @@
   {
    "id": "nvidia/nemotron-3.5-decision-8b",
    "ok": false,
-   "ms": 154,
+   "ms": 143,
    "note": "404 page not found\n",
-   "tools": false,
-   "math": false,
-   "score": 0
-  },
-  {
-   "id": "stepfun-ai/step-5-preview",
-   "ok": false,
-   "ms": 45271,
-   "note": "The read operation timed out",
    "tools": false,
    "math": false,
    "score": 0
@@ -154,7 +150,7 @@
   {
    "id": "z-ai/glm-5.3-flash",
    "ok": false,
-   "ms": 45267,
+   "ms": 45135,
    "note": "The read operation timed out",
    "tools": false,
    "math": false,
