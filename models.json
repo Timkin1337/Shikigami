@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "watch": 2,
- "updated": "2026-12-19T08:22:27Z",
+ "updated": "2026-12-19T08:30:23Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
@@ -21,20 +21,20 @@
    "tools": true,
    "ok": true,
    "reliability": 100,
-   "ms": 1268,
+   "ms": 1941,
    "coverage": 7,
-   "samples": 1,
+   "samples": 2,
    "smart": 100,
-   "score": 96
+   "score": 95
   },
   {
    "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
    "tools": true,
    "ok": true,
    "reliability": 100,
-   "ms": 1001,
+   "ms": 1096,
    "coverage": 7,
-   "samples": 1,
+   "samples": 2,
    "smart": 90,
    "score": 91
   },
@@ -43,20 +43,20 @@
    "tools": true,
    "ok": true,
    "reliability": 100,
-   "ms": 891,
+   "ms": 1962,
    "coverage": 7,
-   "samples": 1,
+   "samples": 2,
    "smart": 85,
-   "score": 88
+   "score": 85
   },
   {
    "id": "poolside/laguna-xs-2.1",
    "tools": true,
    "ok": true,
    "reliability": 100,
-   "ms": 688,
+   "ms": 720,
    "coverage": 7,
-   "samples": 1,
+   "samples": 2,
    "smart": 55,
    "score": 70
   },
@@ -65,11 +65,22 @@
    "tools": true,
    "ok": true,
    "reliability": 100,
-   "ms": 1000,
+   "ms": 1064,
    "coverage": 7,
-   "samples": 1,
+   "samples": 2,
    "smart": 55,
    "score": 68
+  },
+  {
+   "id": "thinkingmachines/inkling-2-small",
+   "tools": true,
+   "ok": false,
+   "reliability": 0,
+   "ms": 23694,
+   "coverage": 1,
+   "samples": 2,
+   "note": "insufficient quality or coverage",
+   "score": 0
   },
   {
    "id": "bigcode/starcoder2-15b",
@@ -78,7 +89,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 1,
+   "samples": 2,
    "note": "HTTP 404",
    "score": 0
   },
@@ -89,7 +100,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 1,
+   "samples": 2,
    "note": "HTTP 404",
    "score": 0
   },
@@ -100,7 +111,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 1,
+   "samples": 2,
    "note": "HTTP 404",
    "score": 0
   },
@@ -111,7 +122,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 1,
+   "samples": 2,
    "note": "network",
    "score": 0
   },
@@ -122,7 +133,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 1,
+   "samples": 2,
    "note": "network",
    "score": 0
   },
@@ -133,7 +144,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 1,
+   "samples": 2,
    "note": "HTTP 404",
    "score": 0
   },
@@ -144,7 +155,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 1,
+   "samples": 2,
    "note": "network",
    "score": 0
   },
@@ -155,7 +166,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 1,
+   "samples": 2,
    "note": "HTTP 404",
    "score": 0
   },
@@ -166,7 +177,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 1,
+   "samples": 2,
    "note": "invalid tool call",
    "score": 0
   },
@@ -177,7 +188,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 1,
+   "samples": 2,
    "note": "network",
    "score": 0
   },
@@ -188,19 +199,8 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 1,
+   "samples": 2,
    "note": "invalid tool call",
-   "score": 0
-  },
-  {
-   "id": "thinkingmachines/inkling-2-small",
-   "tools": false,
-   "ok": false,
-   "reliability": 0,
-   "ms": null,
-   "coverage": 0,
-   "samples": 1,
-   "note": "HTTP 529",
    "score": 0
   },
   {
@@ -210,7 +210,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 1,
+   "samples": 2,
    "note": "network",
    "score": 0
   }
