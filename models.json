@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "watch": 2,
- "updated": "2026-12-21T08:25:47Z",
+ "updated": "2026-12-21T16:24:55Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
@@ -9,11 +9,11 @@
   "overall": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
   "tools": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
   "fast": "poolside/laguna-xs-2.1",
-  "smart": "thinkingmachines/inkling-2-small"
+  "smart": "thinkingmachines/inkling-2-mini"
  },
  "count": {
   "tested": 18,
-  "alive": 6
+  "alive": 5
  },
  "models": [
   {
@@ -21,77 +21,78 @@
    "tools": true,
    "ok": true,
    "reliability": 100,
-   "ms": 1604,
+   "ms": 1694,
    "coverage": 7,
-   "samples": 8,
+   "samples": 9,
    "smart": 90,
    "score": 89
   },
   {
-   "id": "qwen/qwen4-35b-a3b",
+   "id": "thinkingmachines/inkling-2-mini",
    "tools": true,
    "ok": true,
-   "reliability": 88,
-   "ms": 1125,
+   "reliability": 33,
+   "ms": 3213,
    "coverage": 7,
-   "samples": 8,
-   "smart": 72,
-   "score": 76
+   "samples": 9,
+   "smart": 100,
+   "score": 79
   },
   {
    "id": "thinkingmachines/inkling-2-small",
    "tools": true,
    "ok": true,
-   "reliability": 38,
-   "ms": 13061,
+   "reliability": 44,
+   "ms": 13244,
    "coverage": 7,
-   "samples": 8,
+   "samples": 9,
    "smart": 100,
-   "score": 75
+   "score": 76
   },
   {
    "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
    "tools": true,
    "ok": true,
    "reliability": 100,
-   "ms": 1371,
+   "ms": 1440,
    "coverage": 7,
-   "samples": 8,
+   "samples": 9,
    "smart": 67,
-   "score": 75
-  },
-  {
-   "id": "thinkingmachines/inkling-2-mini",
-   "tools": true,
-   "ok": true,
-   "reliability": 25,
-   "ms": 7063,
-   "coverage": 7,
-   "samples": 8,
-   "smart": 100,
    "score": 74
   },
   {
    "id": "poolside/laguna-xs-2.1",
    "tools": true,
    "ok": true,
-   "reliability": 88,
-   "ms": 752,
+   "reliability": 89,
+   "ms": 1076,
    "coverage": 7,
-   "samples": 8,
+   "samples": 9,
    "smart": 52,
-   "score": 65
+   "score": 64
   },
   {
    "id": "nvidia/nemotron-3-ultra-550b-a55b",
    "tools": false,
    "ok": false,
-   "reliability": 25,
+   "reliability": 22,
    "ms": 1941,
    "coverage": 7,
-   "samples": 8,
+   "samples": 9,
    "smart": 100,
    "note": "HTTP 400",
+   "score": 0
+  },
+  {
+   "id": "qwen/qwen4-35b-a3b",
+   "tools": false,
+   "ok": false,
+   "reliability": 78,
+   "ms": 1125,
+   "coverage": 7,
+   "samples": 9,
+   "smart": 72,
+   "note": "network",
    "score": 0
   },
   {
@@ -101,7 +102,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 8,
+   "samples": 9,
    "note": "HTTP 404",
    "score": 0
   },
@@ -112,7 +113,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 8,
+   "samples": 9,
    "note": "HTTP 404",
    "score": 0
   },
@@ -123,7 +124,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 8,
+   "samples": 9,
    "note": "HTTP 404",
    "score": 0
   },
@@ -134,7 +135,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 8,
+   "samples": 9,
    "note": "network",
    "score": 0
   },
@@ -145,7 +146,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 8,
+   "samples": 9,
    "note": "network",
    "score": 0
   },
@@ -156,7 +157,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 8,
+   "samples": 9,
    "note": "HTTP 404",
    "score": 0
   },
@@ -167,7 +168,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 8,
+   "samples": 9,
    "note": "network",
    "score": 0
   },
@@ -178,7 +179,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 8,
+   "samples": 9,
    "note": "HTTP 404",
    "score": 0
   },
@@ -189,7 +190,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 8,
+   "samples": 9,
    "note": "invalid tool call",
    "score": 0
   },
@@ -200,7 +201,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 8,
+   "samples": 9,
    "note": "network",
    "score": 0
   },
@@ -211,7 +212,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 8,
+   "samples": 9,
    "note": "network",
    "score": 0
   }
