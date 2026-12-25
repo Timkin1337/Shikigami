@@ -1,19 +1,19 @@
 {
  "schema": 1,
  "watch": 2,
- "updated": "2026-12-25T08:23:13Z",
+ "updated": "2026-12-25T16:23:33Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
  "best": {
   "overall": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
   "tools": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-  "fast": "qwen/qwen4-35b-a3b",
-  "smart": "thinkingmachines/inkling-2-small"
+  "fast": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "smart": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
  },
  "count": {
   "tested": 18,
-  "alive": 5
+  "alive": 3
  },
  "models": [
   {
@@ -21,64 +21,42 @@
    "tools": true,
    "ok": true,
    "reliability": 100,
-   "ms": 1900,
+   "ms": 1948,
    "coverage": 7,
-   "samples": 20,
+   "samples": 21,
    "smart": 93,
    "score": 90
-  },
-  {
-   "id": "thinkingmachines/inkling-2-small",
-   "tools": true,
-   "ok": true,
-   "reliability": 55,
-   "ms": 13427,
-   "coverage": 7,
-   "samples": 20,
-   "smart": 100,
-   "score": 78
   },
   {
    "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
    "tools": true,
    "ok": true,
    "reliability": 100,
-   "ms": 1462,
+   "ms": 1485,
    "coverage": 7,
-   "samples": 20,
+   "samples": 21,
    "smart": 72,
    "score": 78
-  },
-  {
-   "id": "qwen/qwen4-35b-a3b",
-   "tools": true,
-   "ok": true,
-   "reliability": 60,
-   "ms": 1346,
-   "coverage": 7,
-   "samples": 20,
-   "smart": 74,
-   "score": 71
   },
   {
    "id": "poolside/laguna-xs-2.1",
    "tools": true,
    "ok": true,
-   "reliability": 90,
-   "ms": 1713,
+   "reliability": 86,
+   "ms": 2092,
    "coverage": 7,
-   "samples": 20,
+   "samples": 21,
    "smart": 51,
-   "score": 61
+   "score": 60
   },
   {
    "id": "nvidia/nemotron-3-ultra-550b-a55b",
    "tools": false,
    "ok": false,
-   "reliability": 30,
+   "reliability": 29,
    "ms": 1314,
    "coverage": 7,
-   "samples": 20,
+   "samples": 21,
    "smart": 100,
    "note": "HTTP 404",
    "score": 0
@@ -87,12 +65,36 @@
    "id": "thinkingmachines/inkling-2-mini",
    "tools": false,
    "ok": false,
-   "reliability": 15,
+   "reliability": 14,
    "ms": 3213,
    "coverage": 7,
-   "samples": 20,
+   "samples": 21,
    "smart": 100,
    "note": "invalid tool call",
+   "score": 0
+  },
+  {
+   "id": "thinkingmachines/inkling-2-small",
+   "tools": false,
+   "ok": false,
+   "reliability": 52,
+   "ms": 13427,
+   "coverage": 7,
+   "samples": 21,
+   "smart": 100,
+   "note": "network",
+   "score": 0
+  },
+  {
+   "id": "qwen/qwen4-35b-a3b",
+   "tools": false,
+   "ok": false,
+   "reliability": 57,
+   "ms": 1346,
+   "coverage": 7,
+   "samples": 21,
+   "smart": 74,
+   "note": "network",
    "score": 0
   },
   {
@@ -102,7 +104,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 20,
+   "samples": 21,
    "note": "HTTP 404",
    "score": 0
   },
@@ -113,7 +115,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 20,
+   "samples": 21,
    "note": "HTTP 404",
    "score": 0
   },
@@ -124,7 +126,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 20,
+   "samples": 21,
    "note": "HTTP 404",
    "score": 0
   },
@@ -135,7 +137,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 20,
+   "samples": 21,
    "note": "network",
    "score": 0
   },
@@ -146,7 +148,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 20,
+   "samples": 21,
    "note": "network",
    "score": 0
   },
@@ -157,7 +159,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 20,
+   "samples": 21,
    "note": "HTTP 404",
    "score": 0
   },
@@ -168,7 +170,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 20,
+   "samples": 21,
    "note": "network",
    "score": 0
   },
@@ -179,7 +181,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 20,
+   "samples": 21,
    "note": "HTTP 404",
    "score": 0
   },
@@ -190,7 +192,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 20,
+   "samples": 21,
    "note": "invalid tool call",
    "score": 0
   },
@@ -201,7 +203,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 20,
+   "samples": 21,
    "note": "network",
    "score": 0
   },
@@ -212,7 +214,7 @@
    "reliability": 0,
    "ms": null,
    "coverage": 0,
-   "samples": 20,
+   "samples": 21,
    "note": "network",
    "score": 0
   }
