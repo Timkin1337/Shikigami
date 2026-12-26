@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "watch": 2,
- "updated": "2026-12-26T08:23:40Z",
+ "updated": "2026-12-26T16:22:35Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
@@ -9,7 +9,7 @@
   "overall": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
   "tools": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
   "fast": "nvidia/nemotron-3.5-lightning-30b-a3b",
-  "smart": "thinkingmachines/inkling-2-mini"
+  "smart": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
  },
  "count": {
   "tested": 18,
@@ -21,7 +21,7 @@
    "tools": true,
    "ok": true,
    "reliability": 100,
-   "ms": 1948,
+   "ms": 2033,
    "coverage": 7,
    "samples": 21,
    "smart": 93,
@@ -32,22 +32,22 @@
    "tools": true,
    "ok": true,
    "reliability": 100,
-   "ms": 1485,
+   "ms": 1607,
    "coverage": 7,
    "samples": 21,
    "smart": 77,
-   "score": 81
+   "score": 80
   },
   {
-   "id": "thinkingmachines/inkling-2-mini",
+   "id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
    "tools": true,
    "ok": true,
-   "reliability": 19,
-   "ms": 3004,
+   "reliability": 5,
+   "ms": 1869,
    "coverage": 7,
    "samples": 21,
-   "smart": 100,
-   "score": 76
+   "smart": 90,
+   "score": 69
   },
   {
    "id": "qwen/qwen4-35b-a3b",
@@ -64,8 +64,8 @@
    "id": "poolside/laguna-xs-2.1",
    "tools": true,
    "ok": true,
-   "reliability": 86,
-   "ms": 2092,
+   "reliability": 90,
+   "ms": 2470,
    "coverage": 7,
    "samples": 21,
    "smart": 49,
@@ -81,6 +81,18 @@
    "samples": 21,
    "smart": 100,
    "note": "HTTP 404",
+   "score": 0
+  },
+  {
+   "id": "thinkingmachines/inkling-2-mini",
+   "tools": false,
+   "ok": false,
+   "reliability": 19,
+   "ms": 3004,
+   "coverage": 7,
+   "samples": 21,
+   "smart": 100,
+   "note": "invalid tool call",
    "score": 0
   },
   {
@@ -181,17 +193,6 @@
    "coverage": 0,
    "samples": 21,
    "note": "HTTP 404",
-   "score": 0
-  },
-  {
-   "id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
-   "tools": false,
-   "ok": false,
-   "reliability": 0,
-   "ms": null,
-   "coverage": 0,
-   "samples": 21,
-   "note": "invalid tool call",
    "score": 0
   },
   {
