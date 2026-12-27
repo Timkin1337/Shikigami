@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "watch": 2,
- "updated": "2026-12-27T08:24:45Z",
+ "updated": "2026-12-27T16:22:04Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
@@ -9,7 +9,7 @@
   "overall": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
   "tools": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
   "fast": "nvidia/nemotron-3.5-lightning-30b-a3b",
-  "smart": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+  "smart": "thinkingmachines/inkling-2-mini"
  },
  "count": {
   "tested": 18,
@@ -39,26 +39,26 @@
    "score": 80
   },
   {
+   "id": "thinkingmachines/inkling-2-mini",
+   "tools": true,
+   "ok": true,
+   "reliability": 24,
+   "ms": 2970,
+   "coverage": 7,
+   "samples": 21,
+   "smart": 100,
+   "score": 77
+  },
+  {
    "id": "qwen/qwen4-35b-a3b",
    "tools": true,
    "ok": true,
-   "reliability": 52,
-   "ms": 2682,
+   "reliability": 57,
+   "ms": 2118,
    "coverage": 7,
    "samples": 21,
    "smart": 77,
-   "score": 68
-  },
-  {
-   "id": "poolside/laguna-xs-2.1",
-   "tools": true,
-   "ok": true,
-   "reliability": 90,
-   "ms": 2550,
-   "coverage": 7,
-   "samples": 21,
-   "smart": 54,
-   "score": 61
+   "score": 71
   },
   {
    "id": "nvidia/nemotron-3-ultra-550b-a55b",
@@ -73,18 +73,6 @@
    "score": 0
   },
   {
-   "id": "thinkingmachines/inkling-2-mini",
-   "tools": false,
-   "ok": false,
-   "reliability": 19,
-   "ms": 3004,
-   "coverage": 7,
-   "samples": 21,
-   "smart": 100,
-   "note": "HTTP 503",
-   "score": 0
-  },
-  {
    "id": "thinkingmachines/inkling-2-small",
    "tools": false,
    "ok": false,
@@ -93,7 +81,7 @@
    "coverage": 7,
    "samples": 21,
    "smart": 100,
-   "note": "HTTP 502",
+   "note": "network",
    "score": 0
   },
   {
@@ -106,6 +94,18 @@
    "samples": 21,
    "smart": 90,
    "note": "invalid tool call",
+   "score": 0
+  },
+  {
+   "id": "poolside/laguna-xs-2.1",
+   "tools": false,
+   "ok": false,
+   "reliability": 86,
+   "ms": 2510,
+   "coverage": 7,
+   "samples": 21,
+   "smart": 54,
+   "note": "network",
    "score": 0
   },
   {
