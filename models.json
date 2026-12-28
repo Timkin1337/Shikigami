@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "watch": 2,
- "updated": "2026-12-28T08:24:19Z",
+ "updated": "2026-12-28T16:22:51Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
@@ -13,7 +13,7 @@
  },
  "count": {
   "tested": 18,
-  "alive": 4
+  "alive": 3
  },
  "models": [
   {
@@ -39,26 +39,15 @@
    "score": 81
   },
   {
-   "id": "qwen/qwen4-35b-a3b",
-   "tools": true,
-   "ok": true,
-   "reliability": 57,
-   "ms": 2724,
-   "coverage": 7,
-   "samples": 21,
-   "smart": 72,
-   "score": 66
-  },
-  {
    "id": "poolside/laguna-xs-2.1",
    "tools": true,
    "ok": true,
-   "reliability": 86,
+   "reliability": 81,
    "ms": 2510,
    "coverage": 7,
    "samples": 21,
    "smart": 52,
-   "score": 59
+   "score": 58
   },
   {
    "id": "nvidia/nemotron-3-ultra-550b-a55b",
@@ -76,20 +65,20 @@
    "id": "thinkingmachines/inkling-2-mini",
    "tools": false,
    "ok": false,
-   "reliability": 14,
-   "ms": 2794,
+   "reliability": 10,
+   "ms": 2882,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
-   "note": "HTTP 503",
+   "note": "invalid tool call",
    "score": 0
   },
   {
    "id": "thinkingmachines/inkling-2-small",
    "tools": false,
    "ok": false,
-   "reliability": 38,
-   "ms": 14890,
+   "reliability": 33,
+   "ms": 16352,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
@@ -106,6 +95,18 @@
    "samples": 21,
    "smart": 90,
    "note": "invalid tool call",
+   "score": 0
+  },
+  {
+   "id": "qwen/qwen4-35b-a3b",
+   "tools": false,
+   "ok": false,
+   "reliability": 57,
+   "ms": 2724,
+   "coverage": 7,
+   "samples": 21,
+   "smart": 72,
+   "note": "network",
    "score": 0
   },
   {
