@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "watch": 2,
- "updated": "2026-12-27T16:22:04Z",
+ "updated": "2026-12-28T00:29:42Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
@@ -9,7 +9,7 @@
   "overall": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
   "tools": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
   "fast": "nvidia/nemotron-3.5-lightning-30b-a3b",
-  "smart": "thinkingmachines/inkling-2-mini"
+  "smart": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
  },
  "count": {
   "tested": 18,
@@ -32,22 +32,11 @@
    "tools": true,
    "ok": true,
    "reliability": 100,
-   "ms": 1607,
+   "ms": 1540,
    "coverage": 7,
    "samples": 21,
-   "smart": 76,
-   "score": 80
-  },
-  {
-   "id": "thinkingmachines/inkling-2-mini",
-   "tools": true,
-   "ok": true,
-   "reliability": 24,
-   "ms": 2970,
-   "coverage": 7,
-   "samples": 21,
-   "smart": 100,
-   "score": 77
+   "smart": 77,
+   "score": 81
   },
   {
    "id": "qwen/qwen4-35b-a3b",
@@ -57,8 +46,19 @@
    "ms": 2118,
    "coverage": 7,
    "samples": 21,
-   "smart": 77,
-   "score": 71
+   "smart": 72,
+   "score": 67
+  },
+  {
+   "id": "poolside/laguna-xs-2.1",
+   "tools": true,
+   "ok": true,
+   "reliability": 86,
+   "ms": 2510,
+   "coverage": 7,
+   "samples": 21,
+   "smart": 52,
+   "score": 59
   },
   {
    "id": "nvidia/nemotron-3-ultra-550b-a55b",
@@ -73,11 +73,23 @@
    "score": 0
   },
   {
+   "id": "thinkingmachines/inkling-2-mini",
+   "tools": false,
+   "ok": false,
+   "reliability": 19,
+   "ms": 2882,
+   "coverage": 7,
+   "samples": 21,
+   "smart": 100,
+   "note": "invalid tool call",
+   "score": 0
+  },
+  {
    "id": "thinkingmachines/inkling-2-small",
    "tools": false,
    "ok": false,
-   "reliability": 43,
-   "ms": 14890,
+   "reliability": 38,
+   "ms": 16352,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
@@ -94,18 +106,6 @@
    "samples": 21,
    "smart": 90,
    "note": "invalid tool call",
-   "score": 0
-  },
-  {
-   "id": "poolside/laguna-xs-2.1",
-   "tools": false,
-   "ok": false,
-   "reliability": 86,
-   "ms": 2510,
-   "coverage": 7,
-   "samples": 21,
-   "smart": 54,
-   "note": "network",
    "score": 0
   },
   {
