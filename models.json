@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "watch": 2,
- "updated": "2026-12-28T00:29:42Z",
+ "updated": "2026-12-28T08:24:19Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
@@ -21,7 +21,7 @@
    "tools": true,
    "ok": true,
    "reliability": 100,
-   "ms": 2033,
+   "ms": 2065,
    "coverage": 7,
    "samples": 21,
    "smart": 93,
@@ -43,11 +43,11 @@
    "tools": true,
    "ok": true,
    "reliability": 57,
-   "ms": 2118,
+   "ms": 2724,
    "coverage": 7,
    "samples": 21,
    "smart": 72,
-   "score": 67
+   "score": 66
   },
   {
    "id": "poolside/laguna-xs-2.1",
@@ -76,12 +76,12 @@
    "id": "thinkingmachines/inkling-2-mini",
    "tools": false,
    "ok": false,
-   "reliability": 19,
-   "ms": 2882,
+   "reliability": 14,
+   "ms": 2794,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
-   "note": "invalid tool call",
+   "note": "HTTP 503",
    "score": 0
   },
   {
@@ -89,7 +89,7 @@
    "tools": false,
    "ok": false,
    "reliability": 38,
-   "ms": 16352,
+   "ms": 14890,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
