@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "watch": 2,
- "updated": "2026-12-28T16:22:51Z",
+ "updated": "2026-12-29T00:21:49Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
@@ -13,7 +13,7 @@
  },
  "count": {
   "tested": 18,
-  "alive": 3
+  "alive": 4
  },
  "models": [
   {
@@ -24,8 +24,8 @@
    "ms": 2065,
    "coverage": 7,
    "samples": 21,
-   "smart": 93,
-   "score": 90
+   "smart": 91,
+   "score": 88
   },
   {
    "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
@@ -35,19 +35,30 @@
    "ms": 1540,
    "coverage": 7,
    "samples": 21,
+   "smart": 81,
+   "score": 83
+  },
+  {
+   "id": "qwen/qwen4-35b-a3b",
+   "tools": true,
+   "ok": true,
+   "reliability": 57,
+   "ms": 2724,
+   "coverage": 7,
+   "samples": 21,
    "smart": 77,
-   "score": 81
+   "score": 69
   },
   {
    "id": "poolside/laguna-xs-2.1",
    "tools": true,
    "ok": true,
    "reliability": 81,
-   "ms": 2510,
+   "ms": 2092,
    "coverage": 7,
    "samples": 21,
-   "smart": 52,
-   "score": 58
+   "smart": 54,
+   "score": 60
   },
   {
    "id": "nvidia/nemotron-3-ultra-550b-a55b",
@@ -77,8 +88,8 @@
    "id": "thinkingmachines/inkling-2-small",
    "tools": false,
    "ok": false,
-   "reliability": 33,
-   "ms": 16352,
+   "reliability": 29,
+   "ms": 17020,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
@@ -95,18 +106,6 @@
    "samples": 21,
    "smart": 90,
    "note": "invalid tool call",
-   "score": 0
-  },
-  {
-   "id": "qwen/qwen4-35b-a3b",
-   "tools": false,
-   "ok": false,
-   "reliability": 57,
-   "ms": 2724,
-   "coverage": 7,
-   "samples": 21,
-   "smart": 72,
-   "note": "network",
    "score": 0
   },
   {
