@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "watch": 2,
- "updated": "2026-12-29T00:21:49Z",
+ "updated": "2026-12-29T08:25:57Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
@@ -54,18 +54,18 @@
    "tools": true,
    "ok": true,
    "reliability": 81,
-   "ms": 2092,
+   "ms": 1962,
    "coverage": 7,
    "samples": 21,
    "smart": 54,
-   "score": 60
+   "score": 61
   },
   {
    "id": "nvidia/nemotron-3-ultra-550b-a55b",
    "tools": false,
    "ok": false,
-   "reliability": 19,
-   "ms": 1278,
+   "reliability": 14,
+   "ms": 1361,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
