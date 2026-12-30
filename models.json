@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "watch": 2,
- "updated": "2026-12-30T08:20:25Z",
+ "updated": "2026-12-30T16:24:34Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
@@ -42,45 +42,45 @@
    "id": "nvidia/nemotron-3-ultra-550b-a55b",
    "tools": true,
    "ok": true,
-   "reliability": 10,
-   "ms": 649,
+   "reliability": 14,
+   "ms": 682,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
-   "score": 81
+   "score": 82
   },
   {
    "id": "thinkingmachines/inkling-2-small",
    "tools": true,
    "ok": true,
    "reliability": 19,
-   "ms": 12338,
+   "ms": 8324,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
-   "score": 71
+   "score": 72
   },
   {
    "id": "qwen/qwen4-35b-a3b",
    "tools": true,
    "ok": true,
-   "reliability": 62,
-   "ms": 2766,
+   "reliability": 67,
+   "ms": 2724,
    "coverage": 7,
    "samples": 21,
    "smart": 70,
-   "score": 66
+   "score": 67
   },
   {
    "id": "poolside/laguna-xs-2.1",
    "tools": true,
    "ok": true,
-   "reliability": 76,
+   "reliability": 71,
    "ms": 2695,
    "coverage": 7,
    "samples": 21,
    "smart": 55,
-   "score": 59
+   "score": 58
   },
   {
    "id": "thinkingmachines/inkling-2-mini",
