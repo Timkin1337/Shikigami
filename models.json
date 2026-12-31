@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "watch": 2,
- "updated": "2026-12-31T08:25:28Z",
+ "updated": "2026-12-31T16:24:25Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
@@ -13,7 +13,7 @@
  },
  "count": {
   "tested": 18,
-  "alive": 6
+  "alive": 5
  },
  "models": [
   {
@@ -21,7 +21,7 @@
    "tools": true,
    "ok": true,
    "reliability": 100,
-   "ms": 2398,
+   "ms": 2440,
    "coverage": 7,
    "samples": 21,
    "smart": 90,
@@ -31,8 +31,8 @@
    "id": "nvidia/nemotron-3-ultra-550b-a55b",
    "tools": true,
    "ok": true,
-   "reliability": 24,
-   "ms": 713,
+   "reliability": 29,
+   "ms": 746,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
@@ -43,7 +43,7 @@
    "tools": true,
    "ok": true,
    "reliability": 100,
-   "ms": 1540,
+   "ms": 1496,
    "coverage": 7,
    "samples": 21,
    "smart": 78,
@@ -54,22 +54,11 @@
    "tools": true,
    "ok": true,
    "reliability": 29,
-   "ms": 4635,
+   "ms": 3141,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
-   "score": 76
-  },
-  {
-   "id": "qwen/qwen4-35b-a3b",
-   "tools": true,
-   "ok": true,
-   "reliability": 71,
-   "ms": 2766,
-   "coverage": 7,
-   "samples": 21,
-   "smart": 68,
-   "score": 66
+   "score": 78
   },
   {
    "id": "poolside/laguna-xs-2.1",
@@ -104,6 +93,18 @@
    "samples": 21,
    "smart": 90,
    "note": "invalid tool call",
+   "score": 0
+  },
+  {
+   "id": "qwen/qwen4-35b-a3b",
+   "tools": false,
+   "ok": false,
+   "reliability": 71,
+   "ms": 2766,
+   "coverage": 7,
+   "samples": 21,
+   "smart": 68,
+   "note": "network",
    "score": 0
   },
   {
