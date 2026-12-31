@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "watch": 2,
- "updated": "2026-12-30T16:24:34Z",
+ "updated": "2026-12-31T00:22:25Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
@@ -13,7 +13,7 @@
  },
  "count": {
   "tested": 18,
-  "alive": 6
+  "alive": 5
  },
  "models": [
   {
@@ -24,8 +24,19 @@
    "ms": 2297,
    "coverage": 7,
    "samples": 21,
-   "smart": 91,
-   "score": 88
+   "smart": 90,
+   "score": 87
+  },
+  {
+   "id": "nvidia/nemotron-3-ultra-550b-a55b",
+   "tools": true,
+   "ok": true,
+   "reliability": 19,
+   "ms": 698,
+   "coverage": 7,
+   "samples": 21,
+   "smart": 100,
+   "score": 83
   },
   {
    "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
@@ -35,41 +46,19 @@
    "ms": 1540,
    "coverage": 7,
    "samples": 21,
-   "smart": 81,
-   "score": 83
-  },
-  {
-   "id": "nvidia/nemotron-3-ultra-550b-a55b",
-   "tools": true,
-   "ok": true,
-   "reliability": 14,
-   "ms": 682,
-   "coverage": 7,
-   "samples": 21,
-   "smart": 100,
-   "score": 82
+   "smart": 78,
+   "score": 81
   },
   {
    "id": "thinkingmachines/inkling-2-small",
    "tools": true,
    "ok": true,
-   "reliability": 19,
-   "ms": 8324,
+   "reliability": 24,
+   "ms": 7659,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
-   "score": 72
-  },
-  {
-   "id": "qwen/qwen4-35b-a3b",
-   "tools": true,
-   "ok": true,
-   "reliability": 67,
-   "ms": 2724,
-   "coverage": 7,
-   "samples": 21,
-   "smart": 70,
-   "score": 67
+   "score": 74
   },
   {
    "id": "poolside/laguna-xs-2.1",
@@ -79,8 +68,8 @@
    "ms": 2695,
    "coverage": 7,
    "samples": 21,
-   "smart": 55,
-   "score": 58
+   "smart": 59,
+   "score": 61
   },
   {
    "id": "thinkingmachines/inkling-2-mini",
@@ -104,6 +93,18 @@
    "samples": 21,
    "smart": 90,
    "note": "invalid tool call",
+   "score": 0
+  },
+  {
+   "id": "qwen/qwen4-35b-a3b",
+   "tools": false,
+   "ok": false,
+   "reliability": 67,
+   "ms": 2724,
+   "coverage": 7,
+   "samples": 21,
+   "smart": 70,
+   "note": "network",
    "score": 0
   },
   {
