@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "watch": 2,
- "updated": "2027-01-01T00:27:02Z",
+ "updated": "2027-01-01T08:20:10Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
@@ -13,7 +13,7 @@
  },
  "count": {
   "tested": 18,
-  "alive": 5
+  "alive": 7
  },
  "models": [
   {
@@ -21,7 +21,7 @@
    "tools": true,
    "ok": true,
    "reliability": 100,
-   "ms": 2398,
+   "ms": 2297,
    "coverage": 7,
    "samples": 21,
    "smart": 90,
@@ -31,19 +31,19 @@
    "id": "nvidia/nemotron-3-ultra-550b-a55b",
    "tools": true,
    "ok": true,
-   "reliability": 33,
-   "ms": 778,
+   "reliability": 38,
+   "ms": 806,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
-   "score": 85
+   "score": 86
   },
   {
    "id": "thinkingmachines/inkling-2-small",
    "tools": true,
    "ok": true,
    "reliability": 29,
-   "ms": 1755,
+   "ms": 1612,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
@@ -61,15 +61,37 @@
    "score": 80
   },
   {
+   "id": "qwen/qwen4-35b-a3b",
+   "tools": true,
+   "ok": true,
+   "reliability": 67,
+   "ms": 3052,
+   "coverage": 7,
+   "samples": 21,
+   "smart": 62,
+   "score": 61
+  },
+  {
+   "id": "poolside/laguna-xs-2.1",
+   "tools": true,
+   "ok": true,
+   "reliability": 71,
+   "ms": 2368,
+   "coverage": 7,
+   "samples": 21,
+   "smart": 55,
+   "score": 59
+  },
+  {
    "id": "z-ai/glm-5.3-flash",
    "tools": true,
    "ok": true,
-   "reliability": 5,
-   "ms": 805,
+   "reliability": 10,
+   "ms": 3722,
    "coverage": 7,
    "samples": 21,
    "smart": 40,
-   "score": 40
+   "score": 35
   },
   {
    "id": "thinkingmachines/inkling-2-mini",
@@ -92,30 +114,6 @@
    "coverage": 7,
    "samples": 21,
    "smart": 90,
-   "note": "invalid tool call",
-   "score": 0
-  },
-  {
-   "id": "qwen/qwen4-35b-a3b",
-   "tools": false,
-   "ok": false,
-   "reliability": 67,
-   "ms": 3146,
-   "coverage": 7,
-   "samples": 21,
-   "smart": 65,
-   "note": "network",
-   "score": 0
-  },
-  {
-   "id": "poolside/laguna-xs-2.1",
-   "tools": false,
-   "ok": false,
-   "reliability": 71,
-   "ms": 2498,
-   "coverage": 7,
-   "samples": 21,
-   "smart": 57,
    "note": "invalid tool call",
    "score": 0
   },
