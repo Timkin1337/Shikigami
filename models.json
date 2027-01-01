@@ -1,21 +1,32 @@
 {
  "schema": 1,
  "watch": 2,
- "updated": "2027-01-01T08:20:10Z",
+ "updated": "2027-01-01T16:26:41Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
  "best": {
-  "overall": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-  "tools": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+  "overall": "nvidia/nemotron-3-ultra-550b-a55b",
+  "tools": "nvidia/nemotron-3-ultra-550b-a55b",
   "fast": "nvidia/nemotron-3-ultra-550b-a55b",
   "smart": "nvidia/nemotron-3-ultra-550b-a55b"
  },
  "count": {
   "tested": 18,
-  "alive": 7
+  "alive": 6
  },
  "models": [
+  {
+   "id": "nvidia/nemotron-3-ultra-550b-a55b",
+   "tools": true,
+   "ok": true,
+   "reliability": 43,
+   "ms": 834,
+   "coverage": 7,
+   "samples": 21,
+   "smart": 100,
+   "score": 87
+  },
   {
    "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
    "tools": true,
@@ -28,26 +39,15 @@
    "score": 87
   },
   {
-   "id": "nvidia/nemotron-3-ultra-550b-a55b",
-   "tools": true,
-   "ok": true,
-   "reliability": 38,
-   "ms": 806,
-   "coverage": 7,
-   "samples": 21,
-   "smart": 100,
-   "score": 86
-  },
-  {
    "id": "thinkingmachines/inkling-2-small",
    "tools": true,
    "ok": true,
-   "reliability": 29,
-   "ms": 1612,
+   "reliability": 33,
+   "ms": 1684,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
-   "score": 81
+   "score": 82
   },
   {
    "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
@@ -64,34 +64,23 @@
    "id": "qwen/qwen4-35b-a3b",
    "tools": true,
    "ok": true,
-   "reliability": 67,
-   "ms": 3052,
+   "reliability": 71,
+   "ms": 2578,
    "coverage": 7,
    "samples": 21,
    "smart": 62,
-   "score": 61
+   "score": 63
   },
   {
    "id": "poolside/laguna-xs-2.1",
    "tools": true,
    "ok": true,
-   "reliability": 71,
-   "ms": 2368,
+   "reliability": 76,
+   "ms": 2008,
    "coverage": 7,
    "samples": 21,
    "smart": 55,
-   "score": 59
-  },
-  {
-   "id": "z-ai/glm-5.3-flash",
-   "tools": true,
-   "ok": true,
-   "reliability": 10,
-   "ms": 3722,
-   "coverage": 7,
-   "samples": 21,
-   "smart": 40,
-   "score": 35
+   "score": 60
   },
   {
    "id": "thinkingmachines/inkling-2-mini",
@@ -115,6 +104,18 @@
    "samples": 21,
    "smart": 90,
    "note": "invalid tool call",
+   "score": 0
+  },
+  {
+   "id": "z-ai/glm-5.3-flash",
+   "tools": false,
+   "ok": false,
+   "reliability": 10,
+   "ms": 3722,
+   "coverage": 7,
+   "samples": 21,
+   "smart": 40,
+   "note": "network",
    "score": 0
   },
   {
