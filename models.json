@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "watch": 2,
- "updated": "2027-01-02T00:21:59Z",
+ "updated": "2027-01-02T08:19:43Z",
  "ttl_hours": 8,
  "source": "nvidia",
  "provider": "https://integrate.api.nvidia.com/v1",
@@ -13,52 +13,41 @@
  },
  "count": {
   "tested": 18,
-  "alive": 7
+  "alive": 6
  },
  "models": [
   {
    "id": "nvidia/nemotron-3-ultra-550b-a55b",
    "tools": true,
    "ok": true,
-   "reliability": 48,
-   "ms": 878,
+   "reliability": 52,
+   "ms": 921,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
    "score": 88
   },
   {
-   "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-   "tools": true,
-   "ok": true,
-   "reliability": 100,
-   "ms": 2297,
-   "coverage": 7,
-   "samples": 21,
-   "smart": 89,
-   "score": 87
-  },
-  {
    "id": "thinkingmachines/inkling-2-small",
    "tools": true,
    "ok": true,
-   "reliability": 38,
-   "ms": 1612,
+   "reliability": 43,
+   "ms": 1684,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
-   "score": 83
+   "score": 84
   },
   {
    "id": "thinkingmachines/inkling-2-mini",
    "tools": true,
    "ok": true,
    "reliability": 14,
-   "ms": 2794,
+   "ms": 1026,
    "coverage": 7,
    "samples": 21,
    "smart": 100,
-   "score": 76
+   "score": 80
   },
   {
    "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
@@ -102,6 +91,18 @@
    "coverage": 7,
    "samples": 21,
    "smart": 90,
+   "note": "invalid tool call",
+   "score": 0
+  },
+  {
+   "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+   "tools": false,
+   "ok": false,
+   "reliability": 95,
+   "ms": 2348,
+   "coverage": 7,
+   "samples": 21,
+   "smart": 89,
    "note": "invalid tool call",
    "score": 0
   },
